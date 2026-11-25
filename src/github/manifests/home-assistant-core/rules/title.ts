@@ -1,6 +1,9 @@
 import { EventType } from "../../../engine/event.js";
+import type { ListPullRequestFiles } from "../../../engine/model/pull-request.js";
 import type { RuleContext } from "../../../engine/model/rule-context.js";
 import { type CheckOutcome, check } from "../../../engine/rule.js";
+import { pickedTypeLabels } from "../helpers/change-type.js";
+import { type Bump, singleBump, touchesCode } from "../helpers/dependency-bump.js";
 import { isReleasePR } from "../helpers/release-pr.js";
 
 type HandledEvent =
@@ -38,6 +41,50 @@ function styleProblems(title: string): string[] {
   return problems;
 }
 
+/** The title a PR of some shape should have. */
+interface Expectation {
+  matches: (title: string) => boolean;
+  suggestion: string;
+  /** Follows "Rename this PR to `…`". */
+  advice?: string;
+  /** The bot can't tell whether the PR is what its shape suggests. */
+  uncertain?: boolean;
+}
+
+/** Frontend releases are titled `Update frontend to …`. */
+const FRONTEND = "home-assistant-frontend";
+
+/** The titles accepted for a bump: the package as pinned, the new version. */
+function bumpTitles({ name, version }: Bump): string[] {
+  const titles = [`Bump ${name} to ${version}`, `Downgrade ${name} to ${version}`];
+  if (name === FRONTEND) titles.push(`Update frontend to ${version}`);
+  return titles;
+}
+
+function bumpTitle(files: ListPullRequestFiles): Expectation | undefined {
+  const bump = singleBump(files);
+  if (!bump) return;
+  // A bump next to code can be a feature or fix that happens to need it.
+  const uncertain = touchesCode(files);
+  const titles = bumpTitles(bump);
+  return {
+    matches: (title) => titles.includes(title),
+    suggestion: `Bump ${bump.name} to ${bump.version}`,
+    advice:
+      (uncertain ? " if the bump is its purpose," : "") +
+      " and explain why the bump is needed in the description",
+    uncertain,
+  };
+}
+
+async function expectedTitle(
+  ctx: RuleContext<HandledEvent>,
+  body: string | null,
+): Promise<Expectation | undefined> {
+  if (!pickedTypeLabels(body).includes("dependency")) return;
+  return bumpTitle(await ctx.target.files());
+}
+
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome> {
   const pr = ctx.target;
   if (await isReleasePR(pr)) {
@@ -46,6 +93,14 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome> {
 
   const title = (await pr.title()).trim();
   if (/^revert\b/i.test(title)) return { status: "skip", message: "Not checked on reverts." };
+
+  const expected = await expectedTitle(ctx, await pr.body());
+  if (expected && !expected.matches(title)) {
+    return {
+      status: expected.uncertain ? "warn" : "fail",
+      message: `Rename this PR to \`${expected.suggestion}\`${expected.advice ?? ""}.`,
+    };
+  }
 
   const problems = styleProblems(title);
   return problems.length > 0
@@ -57,7 +112,8 @@ export const title = check({
   id: "title",
   title: "PR title",
   description:
-    "Fails titles with a prefix, a lowercase first letter, a trailing dot, an issue number or more than 72 characters.",
+    "Fails dependency bumps that aren't titled in the usual form, " +
+    "and any title with a prefix, a lowercase first letter, a trailing dot, an issue number or more than 72 characters.",
   allowBots: false,
   events: [
     EventType.PULL_REQUEST_OPENED,

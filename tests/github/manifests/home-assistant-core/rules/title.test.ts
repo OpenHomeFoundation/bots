@@ -3,7 +3,11 @@ import { EventType } from "../../../../../src/github/engine/event.js";
 import { title as titleRule } from "../../../../../src/github/manifests/home-assistant-core/rules/title.js";
 import { createMockContext, mockPRFiles, runRule } from "../../../helpers/mock-context.js";
 
+const DEPENDENCY_BODY = "- [x] Dependency upgrade\n- [ ] New integration (thank you!)\n";
 const OTHER_BODY = "- [ ] Dependency upgrade\n- [x] New integration (thank you!)\n";
+
+const IOMETER_PATCH =
+  "@@ -1,3 +1,3 @@\n # homeassistant.components.iometer\n-iometer==1.0.2\n+iometer==1.0.3\n";
 
 function makeFile(filename: string, patch = "", status = "modified") {
   return { filename, status, additions: 1, deletions: 1, changes: 2, patch };
@@ -12,6 +16,8 @@ function makeFile(filename: string, patch = "", status = "modified") {
 function component(path: string, patch = "", status = "modified") {
   return makeFile(`homeassistant/components/iometer/${path}`, patch, status);
 }
+
+const BUMP_FILES = [component("manifest.json"), makeFile("requirements_all.txt", IOMETER_PATCH)];
 
 async function run({
   eventType = EventType.PULL_REQUEST_OPENED,
@@ -41,6 +47,73 @@ async function run({
 }
 
 describe("title", () => {
+  describe("dependency bump", () => {
+    const bump = (title: string, extra: Record<string, unknown>[] = []) =>
+      run({ title, body: DEPENDENCY_BODY, files: [...BUMP_FILES, ...extra] });
+
+    it.each([
+      "iometer dependency update to 1.0.3",
+      "Update iometer to 1.0.3",
+      "Bump iometer to fix stale sessions",
+      "Bump iometer to 1.0.3 for IOmeter",
+      "Bump iometer to 1.0.2",
+      "Bump iometer from 1.0.2 to 1.0.3",
+      "Bump IOmeter to 1.0.3",
+      "bump iometer to 1.0.3",
+      "Bump iometer to v1.0.3",
+    ])("fails %s", async (title) => {
+      const section = await bump(title);
+      expect(section?.status).toBe("fail");
+      expect(section?.message).toContain("`Bump iometer to 1.0.3`");
+      expect(section?.message).toContain("description");
+    });
+
+    it.each(["Bump iometer to 1.0.3", "Downgrade iometer to 1.0.3"])("passes %s", async (title) => {
+      expect(await bump(title)).toMatchObject({ status: "pass" });
+    });
+
+    it.each([
+      ["home-assistant-frontend", "Update frontend to 2", "pass"],
+      ["home-assistant-frontend", "Bump home-assistant-frontend to 2", "pass"],
+      ["home-assistant-frontend", "Update home-assistant-frontend to 2", "fail"],
+      ["home-assistant-intents", "Bump home-assistant-intents to 2", "pass"],
+      ["home-assistant-intents", "Bump intents to 2", "fail"],
+      ["py_foo.bar", "Bump py_foo.bar to 2", "pass"],
+      ["py_foo.bar", "Bump py-foo-bar to 2", "fail"],
+    ])("for %s, %s is a %s", async (name, title, status) => {
+      const files = [makeFile("requirements_all.txt", `-${name}==1\n+${name}==2`)];
+      expect(await run({ title, body: DEPENDENCY_BODY, files })).toMatchObject({ status });
+    });
+
+    it("fails with test changes too", async () => {
+      const tests = [makeFile("tests/components/iometer/snapshots/test_sensor.ambr")];
+      expect(await bump("Update iometer", tests)).toMatchObject({ status: "fail" });
+    });
+
+    it("only warns next to code", async () => {
+      const section = await bump("Add a sensor to iometer", [component("sensor.py")]);
+      expect(section?.status).toBe("warn");
+      expect(section?.message).toContain("if the bump is its purpose");
+    });
+
+    it("needs the Dependency upgrade box", async () => {
+      expect(await run({ title: "Fix reconnects in iometer", files: BUMP_FILES })).toMatchObject({
+        status: "pass",
+      });
+    });
+
+    it.each([
+      ["several packages", `${IOMETER_PATCH}-foo==1\n+foo==2\n`],
+      ["a package replacement", "-foo==1\n+foo-ng==2\n"],
+      ["a constraint-only change", "-httplib2>=0.19.0\n+httplib2>=0.32.0\n"],
+    ])("leaves %s alone", async (_name, patch) => {
+      const files = [makeFile("requirements_all.txt", patch)];
+      expect(await run({ title: "Update some pins", body: DEPENDENCY_BODY, files })).toMatchObject({
+        status: "pass",
+      });
+    });
+  });
+
   it.each([
     "Add diagnostics to Schlage",
     "Replace `foo` with `bar`",
@@ -95,6 +168,9 @@ describe("title", () => {
     expect(await run({ title: 'Revert "Add flow visibility (#187515)"' })).toMatchObject({
       status: "skip",
     });
+    expect(
+      await run({ title: "Revert iometer to 1.0.2", body: DEPENDENCY_BODY, files: BUMP_FILES }),
+    ).toMatchObject({ status: "skip" });
   });
 
   it("skips release PRs", async () => {
