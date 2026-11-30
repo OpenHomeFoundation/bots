@@ -18,7 +18,30 @@ type HandledEvent =
   | EventType.ON_DEMAND;
 
 /** A config flow step that belongs in a follow-up PR, not the initial one. */
-const DEFERRED_FLOW_STEP = /^\s*(?:async\s+)?def\s+async_step_(reauth|reconfigure)\w*\s*\(/gm;
+const DEFERRED_FLOW_STEP = /^\s*(?:async\s+)?def\s+async_step_(reauth|reconfigure)\w*\s*\(/;
+
+const CLASS_DEF = /^class\s+(\w+)(.*)/;
+
+/**
+ * The reauth/reconfigure steps the source defines. Subentry flows are left
+ * out: reconfigure is the only way to edit a subentry.
+ */
+function deferredSteps(source: string): string[] {
+  const subentryFlows = new Set(["ConfigSubentryFlow"]);
+  const steps: string[] = [];
+  let inSubentryFlow = false;
+  for (const line of source.split("\n")) {
+    const cls = CLASS_DEF.exec(line);
+    if (cls) {
+      inSubentryFlow = cls[2].split(/\W+/).some((name) => subentryFlows.has(name));
+      if (inSubentryFlow) subentryFlows.add(cls[1]);
+      continue;
+    }
+    const step = DEFERRED_FLOW_STEP.exec(line);
+    if (step && !inSubentryFlow) steps.push(step[1]);
+  }
+  return steps;
+}
 
 /**
  * The reauth/reconfigure flows the PR's config flows add. Reads the added
@@ -36,7 +59,7 @@ async function deferredFlows(
     }
     const source = p.file.patch ? addedLines(p.file.patch) : await ctx.repoFile(p.path);
     if (!source) continue;
-    for (const match of source.matchAll(DEFERRED_FLOW_STEP)) found.add(match[1]);
+    for (const step of deferredSteps(source)) found.add(step);
   }
   return found;
 }

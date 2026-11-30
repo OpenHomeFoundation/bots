@@ -388,6 +388,53 @@ describe("new-integration-validation", () => {
       expect(result?.section?.message).not.toContain("reconfigure");
     });
 
+    it("passes when only subentry flows define a reconfigure step", async () => {
+      const context = newIntegrationContext();
+      mockPRFiles(context, [
+        makeFile("homeassistant/components/mydevice/__init__.py"),
+        makeFile(
+          "homeassistant/components/mydevice/config_flow.py",
+          "added",
+          [
+            ...FLOW_HEADER,
+            "+class BaseSubentryFlow(config_entries.ConfigSubentryFlow):",
+            "+    async def async_step_reconfigure(self, user_input=None):",
+            "+        pass",
+            "+class ConversationFlow(BaseSubentryFlow):",
+            "+    async def async_step_reconfigure(self, user_input=None):",
+            "+        pass",
+          ].join("\n"),
+        ),
+      ]);
+
+      const result = await runRule(newIntegrationValidation, context);
+      expect(result?.section?.status).toBe("pass");
+    });
+
+    it("fails on a reconfigure flow defined after a subentry flow", async () => {
+      const context = newIntegrationContext();
+      mockPRFiles(context, [
+        makeFile("homeassistant/components/mydevice/__init__.py"),
+        makeFile(
+          "homeassistant/components/mydevice/config_flow.py",
+          "added",
+          [
+            "@@ -0,0 +1,20 @@",
+            "+class ConversationFlow(ConfigSubentryFlow):",
+            "+    async def async_step_reconfigure(self, user_input=None):",
+            "+        pass",
+            "+class MyDeviceConfigFlow(ConfigFlow, domain=DOMAIN):",
+            "+    async def async_step_reconfigure(self, user_input=None):",
+            "+        pass",
+          ].join("\n"),
+        ),
+      ]);
+
+      const result = await runRule(newIntegrationValidation, context);
+      expect(result?.section?.status).toBe("fail");
+      expect(result?.section?.message).toContain("`reconfigure` flow");
+    });
+
     it("fails when the config flow adds a reconfigure flow", async () => {
       const context = newIntegrationContext();
       mockPRFiles(context, [
