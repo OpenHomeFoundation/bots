@@ -3,10 +3,14 @@ statuses:
     title: New integration validation
     status: pass
     message: Validation passed.
-  - id: single-new-platform
-    title: Single new platform
+  - id: new-platform-validation
+    title: New platform validation
     status: skip
     message: New-integration PRs are checked by new integration validation.
+  - id: config-flow-tests
+    title: Config flow tests
+    status: pass
+    message: New config flows come with config flow tests.
   - id: forbidden-files
     title: Forbidden files
     status: pass

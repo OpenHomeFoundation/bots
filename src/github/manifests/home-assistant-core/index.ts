@@ -26,6 +26,7 @@ import { coreForbiddenFiles } from "./forbidden-files.js";
 import { domainsFromFiles } from "./helpers/integration-domains.js";
 import { coreIssueContext } from "./issue-context.js";
 import { changeType } from "./rules/change-type.js";
+import { configFlowTests } from "./rules/config-flow-tests.js";
 import { dependencyBump } from "./rules/dependency-bump.js";
 import { docsPrPresent } from "./rules/docs-pr-present.js";
 import { fileShape } from "./rules/file-shape.js";
@@ -34,9 +35,9 @@ import { integrationTransport } from "./rules/integration-transport.js";
 import { issueContext } from "./rules/issue-context.js";
 import { issueLinks } from "./rules/issue-links.js";
 import { newIntegrationValidation } from "./rules/new-integration-validation.js";
+import { newPlatformValidation } from "./rules/new-platform-validation.js";
 import { platinumApproval } from "./rules/platinum-approval.js";
 import { qualityScale } from "./rules/quality-scale.js";
-import { singleNewPlatform } from "./rules/single-new-platform.js";
 
 const componentCodeowners = (domain: string) => `homeassistant/components/${domain}/*`;
 const domains = integrationDomains(domainsFromFiles);
@@ -61,7 +62,8 @@ export const homeAssistantCore: RepoManifest = {
     integrationTopRank,
     qualityScale({ domains }),
     newIntegrationValidation,
-    singleNewPlatform,
+    newPlatformValidation,
+    configFlowTests,
     forbiddenFiles({ base: "dev", files: coreForbiddenFiles }),
     integrationTransport,
     mentionCodeOwners({ pathPattern: componentCodeowners, domains }),

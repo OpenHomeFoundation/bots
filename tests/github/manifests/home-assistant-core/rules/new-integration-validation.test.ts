@@ -85,6 +85,43 @@ describe("new-integration-validation", () => {
     );
   });
 
+  it("fails when multiple integrations are added, virtual ones included", async () => {
+    const context = newIntegrationContext();
+    mockPRFiles(context, [
+      makeFile("homeassistant/components/mydevice/__init__.py"),
+      makeFile("homeassistant/components/mydevice/manifest.json"),
+      makeFile("homeassistant/components/mydevice/sensor.py"),
+      makeFile("homeassistant/components/mybrand/__init__.py"),
+      makeFile("homeassistant/components/mybrand/manifest.json"),
+      makeFile("homeassistant/components/other/__init__.py"),
+      makeFile("homeassistant/components/other/sensor.py"),
+    ]);
+
+    const result = await runRule(newIntegrationValidation, context);
+    expect(result?.section?.status).toBe("fail");
+    expect(result?.section?.message).toMatch(
+      /^A PR should only add a single new integration, but this PR adds `mybrand`, `mydevice`, and `other`\./,
+    );
+    expect(result?.section?.message).not.toContain("single platform");
+  });
+
+  it("counts virtual integrations that only add a manifest", async () => {
+    const context = createMockContext({
+      eventType: EventType.ON_DEMAND,
+      payload: { pull_request: { head: { sha: "abc123" }, labels: [] } },
+    });
+    mockPRFiles(context, [
+      makeFile("homeassistant/components/brand_a/manifest.json"),
+      makeFile("homeassistant/components/brand_b/manifest.json"),
+      makeFile("homeassistant/components/hue/manifest.json", "modified"),
+      makeFile("tests/components/hue/fixtures/manifest.json"),
+    ]);
+
+    const result = await runRule(newIntegrationValidation, context);
+    expect(result?.section?.status).toBe("fail");
+    expect(result?.section?.message).toContain("this PR adds `brand_a` and `brand_b`.");
+  });
+
   it("ignores platforms and diagnostics of existing integrations the PR touches", async () => {
     const context = newIntegrationContext();
     mockPRFiles(context, [
@@ -343,12 +380,12 @@ describe("new-integration-validation", () => {
     expect(result?.section).toMatchObject({ id: "new-integration-validation", status: "pass" });
   });
 
-  it("treats an added manifest as a new integration's own folder", async () => {
+  it("treats a manifest-only (virtual) integration's folder as its own", async () => {
     const context = newIntegrationContext();
     mockPRFiles(context, [
-      makeFile("homeassistant/components/mydevice/__init__.py"),
-      makeFile("homeassistant/components/mydevice/sensor.py"),
       makeFile("homeassistant/components/mybrand/manifest.json"),
+      makeFile("homeassistant/brands/mybrand.json", "modified"),
+      makeFile("homeassistant/generated/integrations.json", "modified"),
     ]);
 
     const result = await runRule(newIntegrationValidation, context);

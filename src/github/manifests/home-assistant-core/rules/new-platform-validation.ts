@@ -76,9 +76,9 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | 
   };
 }
 
-export const singleNewPlatform = check({
-  id: "single-new-platform",
-  title: "Single new platform",
+export const newPlatformValidation = check({
+  id: "new-platform-validation",
+  title: "New platform validation",
   waivableBy: "member",
   description:
     "Fails PRs that add more than one new platform, or a new platform together with new " +

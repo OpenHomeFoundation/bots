@@ -5,7 +5,7 @@ import { QualityScale } from "../../../helpers/integration-manifest.js";
 import { addedActions } from "../helpers/actions.js";
 import { NEW_INTEGRATION_LABEL } from "../helpers/change-type.js";
 import { addedLines, fetchResultingIntegrationManifest } from "../helpers/integration-manifest.js";
-import { isNewIntegrationPR } from "../helpers/new-integration.js";
+import { isNewIntegrationPR, newIntegrationDomains } from "../helpers/new-integration.js";
 import { type ParsedPath, parseFiles } from "../helpers/parse-path.js";
 import { isReleasePR } from "../helpers/release-pr.js";
 
@@ -66,23 +66,6 @@ const REVIEW_PROCESS =
 const LIST = new Intl.ListFormat("en", { type: "conjunction" });
 
 /**
- * The integrations this PR adds: an added `manifest.json` (which also covers
- * virtual integrations) or an added `__init__.py`.
- */
-function newDomains(parsed: ParsedPath[]): Set<string> {
-  return new Set(
-    parsed.flatMap((p) =>
-      p.status === "added" &&
-      p.component &&
-      p.path.startsWith("homeassistant/components/") &&
-      (p.filename === "manifest.json" || p.filename === "__init__.py")
-        ? [p.component]
-        : [],
-    ),
-  );
-}
-
-/**
  * Changed files outside the new integrations' own folders that aren't on the
  * allowlist. Internal integrations are exempt: they often add core features
  * that legitimately reach into hassfest, the loader or other integrations.
@@ -91,7 +74,7 @@ async function filesOutsideIntegration(
   ctx: RuleContext<HandledEvent>,
   parsed: ParsedPath[],
 ): Promise<string[]> {
-  const domains = newDomains(parsed);
+  const domains = newIntegrationDomains(parsed);
   const ownPrefixes = [...domains].flatMap((d) => [
     `homeassistant/components/${d}/`,
     `tests/components/${d}/`,
@@ -154,11 +137,22 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | 
     return { status: "skip", message: "Not a new-integration PR." };
   }
 
-  const issues: string[] = [];
-
   // Changes to existing integrations in the same PR are not the new one's.
-  const added = new Set(parsed.filter(isAddedInit).map((p) => p.component));
-  const own = parsed.filter((p) => added.has(p.component));
+  const added = newIntegrationDomains(parsed);
+  const own = parsed.filter((p) => p.component && added.has(p.component));
+
+  // The checks below read the new integration's files as one integration.
+  if (added.size > 1) {
+    const domains = [...added].sort().map((d) => `\`${d}\``);
+    return {
+      status: "fail",
+      message:
+        `A PR should only add a single new integration, but this PR adds ${LIST.format(domains)}. ` +
+        `Split them into separate PRs. See the ${REVIEW_PROCESS}.`,
+    };
+  }
+
+  const issues: string[] = [];
 
   const platforms = own.flatMap((p) => (p.type === "platform" ? [`\`${p.platform}\``] : []));
   if (platforms.length > 1) {
@@ -220,9 +214,9 @@ export const newIntegrationValidation = check({
   id: "new-integration-validation",
   title: "New integration validation",
   description:
-    "Validates new-integration PRs for platform count, diagnostics, config entry migrations, " +
-    "actions, reauth/reconfigure flows (which belong in follow-up PRs) and changes outside the " +
-    "integration",
+    "Validates new-integration PRs for integration and platform count, diagnostics, config entry " +
+    "migrations, actions, reauth/reconfigure flows (which belong in follow-up PRs) and changes " +
+    "outside the integration",
   events: [
     EventType.PULL_REQUEST_OPENED,
     EventType.PULL_REQUEST_REOPENED,

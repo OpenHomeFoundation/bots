@@ -2,6 +2,7 @@ import { EventType } from "../../../engine/event.js";
 import type { RuleContext } from "../../../engine/model/rule-context.js";
 import { on } from "../../../engine/rule.js";
 import type { Effect, Rule, RuleOutput } from "../../../engine/types.js";
+import { addsNewIntegration } from "../helpers/new-integration.js";
 import { type ParsedPath, parseFiles } from "../helpers/parse-path.js";
 
 const SMALL_PR_THRESHOLD = 30;
@@ -38,12 +39,6 @@ function hasTests(parsed: ParsedPath[]): boolean {
 
 function touchesCore(parsed: ParsedPath[]): boolean {
   return parsed.some((f) => f.core);
-}
-
-export function addsNewIntegration(parsed: ParsedPath[]): boolean {
-  return parsed.some(
-    (f) => f.type === "component" && f.status === "added" && f.filename === "__init__.py",
-  );
 }
 
 function addsPlatform(parsed: ParsedPath[]): boolean {
