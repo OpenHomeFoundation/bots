@@ -3,8 +3,8 @@ statuses:
     title: New integration validation
     status: skip
     message: Not checked on release PRs.
-  - id: single-new-platform
-    title: Single new platform
+  - id: new-platform-validation
+    title: New platform validation
     status: skip
     message: Not checked on release PRs.
   - id: config-flow-tests
