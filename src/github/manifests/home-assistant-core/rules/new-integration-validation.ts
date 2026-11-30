@@ -1,9 +1,10 @@
 import { EventType } from "../../../engine/event.js";
 import type { RuleContext } from "../../../engine/model/rule-context.js";
 import { type CheckOutcome, check } from "../../../engine/rule.js";
+import { addedActions } from "../helpers/actions.js";
 import { NEW_INTEGRATION_LABEL } from "../helpers/change-type.js";
 import { addedLines } from "../helpers/integration-manifest.js";
-import { isNewIntegrationPR } from "../helpers/new-integration.js";
+import { isNewIntegrationPR, newIntegrationDomains } from "../helpers/new-integration.js";
 import { type ParsedPath, parseFiles } from "../helpers/parse-path.js";
 import { isReleasePR } from "../helpers/release-pr.js";
 
@@ -15,6 +16,30 @@ type HandledEvent =
   | EventType.PULL_REQUEST_UNLABELED
   | EventType.PULL_REQUEST_SYNCHRONIZE
   | EventType.ON_DEMAND;
+
+/** A config flow step that belongs in a follow-up PR, not the initial one. */
+const DEFERRED_FLOW_STEP = /^\s*(?:async\s+)?def\s+async_step_(reauth|reconfigure)\w*\s*\(/gm;
+
+/**
+ * The reauth/reconfigure flows the PR's config flows add. Reads the added
+ * lines of the diff; when GitHub omits the patch (large files), falls back to
+ * the file at the PR's head commit.
+ */
+async function deferredFlows(
+  ctx: RuleContext<HandledEvent>,
+  parsed: ParsedPath[],
+): Promise<Set<string>> {
+  const found = new Set<string>();
+  for (const p of parsed) {
+    if (p.type !== "component" || p.filename !== "config_flow.py" || p.status === "removed") {
+      continue;
+    }
+    const source = p.file.patch ? addedLines(p.file.patch) : await ctx.repoFile(p.path);
+    if (!source) continue;
+    for (const match of source.matchAll(DEFERRED_FLOW_STEP)) found.add(match[1]);
+  }
+  return found;
+}
 
 /** Matches a module-level `async_migrate_entry` definition. */
 const MIGRATE_ENTRY_PATTERN = /^\s*async\s+def\s+async_migrate_entry\b/m;
@@ -57,11 +82,22 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | 
     return { status: "skip", message: "Not a new-integration PR." };
   }
 
-  const issues: string[] = [];
-
   // Changes to existing integrations in the same PR are not the new one's.
-  const added = new Set(parsed.filter(isAddedInit).map((p) => p.component));
-  const own = parsed.filter((p) => added.has(p.component));
+  const added = newIntegrationDomains(parsed);
+  const own = parsed.filter((p) => p.component && added.has(p.component));
+
+  // The checks below read the new integration's files as one integration.
+  if (added.size > 1) {
+    const domains = [...added].sort().map((d) => `\`${d}\``);
+    return {
+      status: "fail",
+      message:
+        `A PR should only add a single new integration, but this PR adds ${LIST.format(domains)}. ` +
+        `Split them into separate PRs. See the ${REVIEW_PROCESS}.`,
+    };
+  }
+
+  const issues: string[] = [];
 
   const platforms = own.flatMap((p) => (p.type === "platform" ? [`\`${p.platform}\``] : []));
   if (platforms.length > 1) {
@@ -86,6 +122,23 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | 
     );
   }
 
+  const actions = addedActions(own);
+  const hasPlatform = own.some((p) => p.type === "platform");
+  if (hasPlatform && actions.length > 0) {
+    issues.push(
+      `Remove the actions (${actions.join(", ")}) — add them in a follow-up PR once the ` +
+        `integration and its platform are merged. See the ${REVIEW_PROCESS}.`,
+    );
+  }
+
+  const flows = [...(await deferredFlows(ctx, own))].sort().map((f) => `\`${f}\``);
+  if (flows.length > 0) {
+    issues.push(
+      `Remove the ${LIST.format(flows)} flow${flows.length > 1 ? "s" : ""} — keep the initial ` +
+        `PR minimal and add these in a follow-up PR. See the ${REVIEW_PROCESS}.`,
+    );
+  }
+
   if (issues.length === 0) {
     return { status: "pass", message: "Validation passed." };
   }
@@ -96,7 +149,8 @@ export const newIntegrationValidation = check({
   id: "new-integration-validation",
   title: "New integration validation",
   description:
-    "Validates new-integration PRs for platform count, diagnostics and config entry migrations",
+    "Validates new-integration PRs for integration and platform count, diagnostics, config entry migrations, " +
+    "actions, and reauth/reconfigure flows (which belong in follow-up PRs)",
   events: [
     EventType.PULL_REQUEST_OPENED,
     EventType.PULL_REQUEST_REOPENED,

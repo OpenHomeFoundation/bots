@@ -5,9 +5,9 @@ import type { RuleContext } from "../../../engine/model/rule-context.js";
 import { type CheckOutcome, check } from "../../../engine/rule.js";
 import { HomeAssistantRepository } from "../../home-assistant-org.js";
 import { NEW_INTEGRATION_LABEL, pickedTypeLabels } from "../helpers/change-type.js";
+import { addsNewIntegration } from "../helpers/new-integration.js";
 import { parseFiles } from "../helpers/parse-path.js";
 import { isReleasePR } from "../helpers/release-pr.js";
-import { addsNewIntegration } from "./file-shape.js";
 
 type HandledEvent =
   | EventType.PULL_REQUEST_OPENED

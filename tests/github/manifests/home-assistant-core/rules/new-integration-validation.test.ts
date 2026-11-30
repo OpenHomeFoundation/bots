@@ -11,10 +11,11 @@ import {
   runRule,
 } from "../../../helpers/mock-context.js";
 
-function makeFile(filename: string, status = "added") {
+function makeFile(filename: string, status = "added", patch?: string) {
   return {
     filename,
     status,
+    ...(patch === undefined ? {} : { patch }),
     additions: 10,
     deletions: 0,
     changes: 10,
@@ -82,6 +83,43 @@ describe("new-integration-validation", () => {
     expect(result?.section?.message).toMatch(
       /^A new integration starts with a single platform, but this PR adds `light` and `sensor`\./,
     );
+  });
+
+  it("fails when multiple integrations are added, virtual ones included", async () => {
+    const context = newIntegrationContext();
+    mockPRFiles(context, [
+      makeFile("homeassistant/components/mydevice/__init__.py"),
+      makeFile("homeassistant/components/mydevice/manifest.json"),
+      makeFile("homeassistant/components/mydevice/sensor.py"),
+      makeFile("homeassistant/components/mybrand/__init__.py"),
+      makeFile("homeassistant/components/mybrand/manifest.json"),
+      makeFile("homeassistant/components/other/__init__.py"),
+      makeFile("homeassistant/components/other/sensor.py"),
+    ]);
+
+    const result = await runRule(newIntegrationValidation, context);
+    expect(result?.section?.status).toBe("fail");
+    expect(result?.section?.message).toMatch(
+      /^A PR should only add a single new integration, but this PR adds `mybrand`, `mydevice`, and `other`\./,
+    );
+    expect(result?.section?.message).not.toContain("single platform");
+  });
+
+  it("counts virtual integrations that only add a manifest", async () => {
+    const context = createMockContext({
+      eventType: EventType.ON_DEMAND,
+      payload: { pull_request: { head: { sha: "abc123" }, labels: [] } },
+    });
+    mockPRFiles(context, [
+      makeFile("homeassistant/components/brand_a/manifest.json"),
+      makeFile("homeassistant/components/brand_b/manifest.json"),
+      makeFile("homeassistant/components/hue/manifest.json", "modified"),
+      makeFile("tests/components/hue/fixtures/manifest.json"),
+    ]);
+
+    const result = await runRule(newIntegrationValidation, context);
+    expect(result?.section?.status).toBe("fail");
+    expect(result?.section?.message).toContain("this PR adds `brand_a` and `brand_b`.");
   });
 
   it("ignores platforms and diagnostics of existing integrations the PR touches", async () => {
@@ -223,6 +261,71 @@ describe("new-integration-validation", () => {
     expect(result?.section?.message).not.toContain("async_migrate_entry");
   });
 
+  it("fails when actions are added alongside a platform", async () => {
+    const context = newIntegrationContext();
+    mockPRFiles(context, [
+      makeFile("homeassistant/components/mydevice/__init__.py"),
+      makeFile("homeassistant/components/mydevice/sensor.py"),
+      makeFile("homeassistant/components/mydevice/services.py"),
+      {
+        ...makeFile("homeassistant/components/mydevice/services.yaml"),
+        patch: "@@ -0,0 +1,2 @@\n+reboot:\n+  fields:",
+      },
+    ]);
+
+    const result = await runRule(newIntegrationValidation, context);
+    expect(result?.section?.status).toBe("fail");
+    expect(result?.section?.message).toContain("`mydevice.reboot`");
+    expect(result?.section?.message).not.toContain("single platform");
+  });
+
+  it("passes an action-only new integration", async () => {
+    const context = newIntegrationContext();
+    mockPRFiles(context, [
+      makeFile("homeassistant/components/mydevice/__init__.py"),
+      makeFile("homeassistant/components/mydevice/services.py"),
+      {
+        ...makeFile("homeassistant/components/mydevice/services.yaml"),
+        patch: "@@ -0,0 +1,2 @@\n+reboot:\n+  fields:",
+      },
+    ]);
+
+    const result = await runRule(newIntegrationValidation, context);
+    expect(result?.section).toMatchObject({ id: "new-integration-validation", status: "pass" });
+  });
+
+  it("ignores actions and platforms from existing integrations", async () => {
+    const context = newIntegrationContext();
+    mockPRFiles(context, [
+      makeFile("homeassistant/components/mydevice/__init__.py"),
+      makeFile("homeassistant/components/mydevice/services.yaml", "added", "+reboot:\n+  fields:"),
+      makeFile("homeassistant/components/other/sensor.py", "modified"),
+      makeFile("homeassistant/components/other/services.yaml", "modified", "+restart:\n+  fields:"),
+    ]);
+
+    const result = await runRule(newIntegrationValidation, context);
+    expect(result?.section).toMatchObject({ id: "new-integration-validation", status: "pass" });
+  });
+
+  it("reports both actions and deferred flows", async () => {
+    const context = newIntegrationContext();
+    mockPRFiles(context, [
+      makeFile("homeassistant/components/mydevice/__init__.py"),
+      makeFile("homeassistant/components/mydevice/sensor.py"),
+      makeFile("homeassistant/components/mydevice/services.yaml", "added", "+reboot:\n+  fields:"),
+      makeFile(
+        "homeassistant/components/mydevice/config_flow.py",
+        "added",
+        "+    async def async_step_reauth(self, entry_data):\n+        pass",
+      ),
+    ]);
+
+    const result = await runRule(newIntegrationValidation, context);
+    expect(result?.section?.status).toBe("fail");
+    expect(result?.section?.message).toContain("`mydevice.reboot`");
+    expect(result?.section?.message).toContain("`reauth` flow");
+  });
+
   it("reports both issues when multiple platforms AND diagnostics", async () => {
     const context = createMockContext({
       eventType: EventType.ON_DEMAND,
@@ -242,6 +345,150 @@ describe("new-integration-validation", () => {
     expect(result?.section?.status).toBe("fail");
     expect(result?.section?.message).toContain("single platform");
     expect(result?.section?.message).toContain("diagnostics.py");
+  });
+
+  describe("reauth and reconfigure flows", () => {
+    const FLOW_HEADER = [
+      "@@ -0,0 +1,20 @@",
+      "+class MyDeviceConfigFlow(ConfigFlow, domain=DOMAIN):",
+      "+    async def async_step_user(self, user_input=None):",
+      "+        pass",
+    ];
+
+    function newIntegrationContext(github = createFakeGitHub()) {
+      return createMockContext({
+        eventType: EventType.ON_DEMAND,
+        github,
+        payload: {
+          pull_request: { head: { sha: "abc123" }, labels: [{ name: "new-integration" }] },
+        },
+      });
+    }
+
+    it("fails when the config flow adds a reauth flow", async () => {
+      const context = newIntegrationContext();
+      mockPRFiles(context, [
+        makeFile("homeassistant/components/mydevice/__init__.py"),
+        makeFile(
+          "homeassistant/components/mydevice/config_flow.py",
+          "added",
+          [
+            ...FLOW_HEADER,
+            "+    async def async_step_reauth(self, entry_data):",
+            "+        return await self.async_step_reauth_confirm()",
+            "+    async def async_step_reauth_confirm(self, user_input=None):",
+            "+        pass",
+          ].join("\n"),
+        ),
+      ]);
+
+      const result = await runRule(newIntegrationValidation, context);
+      expect(result?.section?.status).toBe("fail");
+      expect(result?.section?.message).toContain("`reauth` flow");
+      expect(result?.section?.message).not.toContain("reconfigure");
+    });
+
+    it("fails when the config flow adds a reconfigure flow", async () => {
+      const context = newIntegrationContext();
+      mockPRFiles(context, [
+        makeFile("homeassistant/components/mydevice/__init__.py"),
+        makeFile(
+          "homeassistant/components/mydevice/config_flow.py",
+          "added",
+          [
+            ...FLOW_HEADER,
+            "+    async def async_step_reconfigure(self, user_input=None):",
+            "+        pass",
+          ].join("\n"),
+        ),
+      ]);
+
+      const result = await runRule(newIntegrationValidation, context);
+      expect(result?.section?.status).toBe("fail");
+      expect(result?.section?.message).toContain("`reconfigure` flow");
+    });
+
+    it("names both flows when both are added", async () => {
+      const context = newIntegrationContext();
+      mockPRFiles(context, [
+        makeFile("homeassistant/components/mydevice/__init__.py"),
+        makeFile(
+          "homeassistant/components/mydevice/config_flow.py",
+          "added",
+          [
+            ...FLOW_HEADER,
+            "+    async def async_step_reconfigure(self, user_input=None):",
+            "+        pass",
+            "+    async def async_step_reauth(self, entry_data):",
+            "+        pass",
+          ].join("\n"),
+        ),
+      ]);
+
+      const result = await runRule(newIntegrationValidation, context);
+      expect(result?.section?.status).toBe("fail");
+      expect(result?.section?.message).toContain("`reauth` and `reconfigure` flows");
+    });
+
+    it("passes when the config flow only has a user step", async () => {
+      const context = newIntegrationContext();
+      mockPRFiles(context, [
+        makeFile("homeassistant/components/mydevice/__init__.py"),
+        makeFile(
+          "homeassistant/components/mydevice/config_flow.py",
+          "added",
+          FLOW_HEADER.join("\n"),
+        ),
+      ]);
+
+      const result = await runRule(newIntegrationValidation, context);
+      expect(result?.section?.status).toBe("pass");
+    });
+
+    it("ignores flows added to an existing integration in the same PR", async () => {
+      const context = newIntegrationContext();
+      mockPRFiles(context, [
+        makeFile("homeassistant/components/mydevice/__init__.py"),
+        makeFile(
+          "homeassistant/components/mydevice/config_flow.py",
+          "added",
+          FLOW_HEADER.join("\n"),
+        ),
+        makeFile(
+          "homeassistant/components/other/config_flow.py",
+          "modified",
+          [
+            "@@ -10,0 +11,2 @@",
+            "+    async def async_step_reauth(self, entry_data):",
+            "+        pass",
+          ].join("\n"),
+        ),
+      ]);
+
+      const result = await runRule(newIntegrationValidation, context);
+      expect(result?.section?.status).toBe("pass");
+    });
+
+    it("reads the file at the head commit when GitHub omits the patch", async () => {
+      const github = createFakeGitHub({
+        contents: {
+          "homeassistant/components/mydevice/config_flow.py": [
+            "class MyDeviceConfigFlow(ConfigFlow, domain=DOMAIN):",
+            "    async def async_step_reauth(self, entry_data):",
+            "        pass",
+          ].join("\n"),
+        },
+      });
+      const context = newIntegrationContext(github);
+      mockPRFiles(context, [
+        makeFile("homeassistant/components/mydevice/__init__.py"),
+        makeFile("homeassistant/components/mydevice/config_flow.py"),
+      ]);
+
+      const result = await runRule(newIntegrationValidation, context);
+      expect(result?.section?.status).toBe("fail");
+      expect(result?.section?.message).toContain("`reauth` flow");
+    });
   });
 
   it("skips release PRs", async () => {
