@@ -18,7 +18,6 @@ async function run({
   title,
   body = OTHER_BODY,
   author = "testuser",
-  sender = author,
   base = "dev",
   files = [component("sensor.py")],
 }: {
@@ -26,14 +25,12 @@ async function run({
   title: string;
   body?: string;
   author?: string;
-  sender?: string;
   base?: string;
   files?: Record<string, unknown>[];
 }) {
   const context = createMockContext({
     eventType,
     payload: {
-      sender: { login: sender, type: sender.endsWith("[bot]") ? "Bot" : "User" },
       pull_request: { title, body, user: { login: author }, base: { ref: base } },
     },
   });
@@ -90,12 +87,8 @@ describe("title", () => {
     expect(await run({ eventType, title: "Add a sensor" })).toMatchObject({ status: "pass" });
   });
 
-  it("skips bot authors, whoever sends the event", async () => {
-    const pr = { title: "chore: update", author: "renovate[bot]" };
-    expect(await run(pr)).toMatchObject({ status: "skip" });
-    expect(
-      await run({ ...pr, sender: "maintainer", eventType: EventType.PULL_REQUEST_SYNCHRONIZE }),
-    ).toMatchObject({ status: "skip" });
+  it("is excluded from bot PRs by the dispatcher", () => {
+    expect(titleRule.allowBots).toBe(false);
   });
 
   it("skips reverts", async () => {

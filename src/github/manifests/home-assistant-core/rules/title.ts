@@ -43,11 +43,6 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome> {
   if (await isReleasePR(pr)) {
     return { status: "skip", message: "Not checked on release PRs." };
   }
-  // Not `allowBots: false`: that looks at who sent the event, and a maintainer
-  // pushing to or editing a bot's PR must not subject it to this check.
-  if ((await pr.authorLogin()).endsWith("[bot]")) {
-    return { status: "skip", message: "Not checked on bot PRs." };
-  }
 
   const title = (await pr.title()).trim();
   if (/^revert\b/i.test(title)) return { status: "skip", message: "Not checked on reverts." };
@@ -63,6 +58,7 @@ export const title = check({
   title: "PR title",
   description:
     "Fails titles with a prefix, a lowercase first letter, a trailing dot, an issue number or more than 72 characters.",
+  allowBots: false,
   events: [
     EventType.PULL_REQUEST_OPENED,
     EventType.PULL_REQUEST_REOPENED,
