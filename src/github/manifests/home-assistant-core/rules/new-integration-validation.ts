@@ -4,7 +4,7 @@ import { type CheckOutcome, check } from "../../../engine/rule.js";
 import { addedActions } from "../helpers/actions.js";
 import { NEW_INTEGRATION_LABEL } from "../helpers/change-type.js";
 import { addedLines } from "../helpers/integration-manifest.js";
-import { isNewIntegrationPR } from "../helpers/new-integration.js";
+import { isNewIntegrationPR, newIntegrationDomains } from "../helpers/new-integration.js";
 import { type ParsedPath, parseFiles } from "../helpers/parse-path.js";
 import { isReleasePR } from "../helpers/release-pr.js";
 
@@ -83,8 +83,8 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | 
   }
 
   // Changes to existing integrations in the same PR are not the new one's.
-  const added = new Set(parsed.filter(isAddedInit).map((p) => p.component));
-  const own = parsed.filter((p) => added.has(p.component));
+  const added = newIntegrationDomains(parsed);
+  const own = parsed.filter((p) => p.component && added.has(p.component));
 
   // The checks below read the new integration's files as one integration.
   if (added.size > 1) {

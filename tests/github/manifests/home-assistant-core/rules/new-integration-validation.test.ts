@@ -105,6 +105,23 @@ describe("new-integration-validation", () => {
     expect(result?.section?.message).not.toContain("single platform");
   });
 
+  it("counts virtual integrations that only add a manifest", async () => {
+    const context = createMockContext({
+      eventType: EventType.ON_DEMAND,
+      payload: { pull_request: { head: { sha: "abc123" }, labels: [] } },
+    });
+    mockPRFiles(context, [
+      makeFile("homeassistant/components/brand_a/manifest.json"),
+      makeFile("homeassistant/components/brand_b/manifest.json"),
+      makeFile("homeassistant/components/hue/manifest.json", "modified"),
+      makeFile("tests/components/hue/fixtures/manifest.json"),
+    ]);
+
+    const result = await runRule(newIntegrationValidation, context);
+    expect(result?.section?.status).toBe("fail");
+    expect(result?.section?.message).toContain("this PR adds `brand_a` and `brand_b`.");
+  });
+
   it("ignores platforms and diagnostics of existing integrations the PR touches", async () => {
     const context = newIntegrationContext();
     mockPRFiles(context, [
