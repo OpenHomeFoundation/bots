@@ -47,6 +47,8 @@ export interface RuleEventMap {
     type: EventType.PULL_REQUEST_EDITED;
     /** The description before this edit; absent when the edit left it alone. */
     previousBody?: string;
+    /** The branch targeted before this edit; absent when the edit left it alone. */
+    previousBaseRef?: string;
   };
   [EventType.PULL_REQUEST_LABELED]: { type: EventType.PULL_REQUEST_LABELED; label: string };
   [EventType.PULL_REQUEST_OPENED]: { type: EventType.PULL_REQUEST_OPENED };

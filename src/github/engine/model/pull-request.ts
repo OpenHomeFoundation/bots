@@ -24,11 +24,21 @@ export interface PullRequestSeed {
   assigneeLogins?: string[];
   draft?: boolean;
   headSha?: string;
+  headBranch?: string | null;
   baseRef?: string;
   merged?: boolean;
   state?: "open" | "closed";
   nodeId?: string;
   locked?: boolean;
+}
+
+/** A PR's head branch when it lives in the base repo; null when it is a fork's. */
+export function inRepoHeadBranch(pr: {
+  head?: { ref?: string; repo?: { full_name: string } | null };
+  base?: { repo?: { full_name: string } };
+}): string | null {
+  const baseRepo = pr.base?.repo?.full_name;
+  return pr.head?.ref && baseRepo && pr.head.repo?.full_name === baseRepo ? pr.head.ref : null;
 }
 
 /**
@@ -113,6 +123,10 @@ export class PullRequest {
 
   headSha(): Promise<string> {
     return this.coreField(this.seed.headSha, (pr) => pr.head.sha);
+  }
+
+  headBranch(): Promise<string | null> {
+    return this.coreField(this.seed.headBranch, inRepoHeadBranch);
   }
 
   baseRef(): Promise<string> {

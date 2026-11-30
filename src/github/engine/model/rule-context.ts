@@ -26,7 +26,12 @@ import {
   type OrgReads,
   readTeamMembers,
 } from "./org-membership.js";
-import { type GetPullRequestResponse, PullRequest, type PullRequestSeed } from "./pull-request.js";
+import {
+  type GetPullRequestResponse,
+  inRepoHeadBranch,
+  PullRequest,
+  type PullRequestSeed,
+} from "./pull-request.js";
 import { createRepoFileReads, type RepoFileReads, readRepoFile } from "./repo-file.js";
 
 /**
@@ -225,6 +230,19 @@ export class RuleContext<E extends EventType = EventType> {
     return data.map((pr) => ({ number: pr.number, baseRef: pr.base.ref }));
   }
 
+  /**
+   * Open pull requests in this repo that target the given branch (the first
+   * hundred), each with its head branch when that lives in this repo.
+   */
+  async openPullRequestsInto(
+    branch: string,
+  ): Promise<{ number: number; headBranch: string | null }[]> {
+    const { data } = await this.github.pulls.list(
+      this.repoParams({ state: "open" as const, base: branch, per_page: 100 }),
+    );
+    return data.map((pr) => ({ number: pr.number, headBranch: inRepoHeadBranch(pr) }));
+  }
+
   /** Whether the login is an organization member; false on any failure. */
   hasMember(login: string): Promise<boolean> {
     return isOrgMember(this.github, this.org.name, login, this.reads.org);
@@ -272,8 +290,8 @@ interface PullRequestLike {
   user?: { login: string } | null;
   assignees?: ({ login: string } | null)[] | null;
   draft?: boolean;
-  head?: { sha: string };
-  base?: { ref: string };
+  head?: { sha: string; ref?: string; repo?: { full_name: string } | null };
+  base?: { ref: string; repo?: { full_name: string } };
   merged?: boolean | null;
   state?: string;
   locked?: boolean;
@@ -289,6 +307,7 @@ function seedFromPullRequestLike(pr: PullRequestLike): PullRequestSeed {
       : {}),
     ...(typeof pr.draft === "boolean" ? { draft: pr.draft } : {}),
     ...(pr.head?.sha ? { headSha: pr.head.sha } : {}),
+    ...(pr.head?.ref && pr.base?.repo ? { headBranch: inRepoHeadBranch(pr) } : {}),
     ...(pr.base?.ref ? { baseRef: pr.base.ref } : {}),
     ...(typeof pr.merged === "boolean" ? { merged: pr.merged } : {}),
     ...(pr.state === "open" || pr.state === "closed" ? { state: pr.state } : {}),
@@ -348,7 +367,11 @@ function eventFromPayload(payload: WebhookEventPayload, eventType: EventType): R
     }
     case EventType.PULL_REQUEST_EDITED: {
       const p = payload as PullRequestEditedEvent;
-      return { type: eventType, previousBody: p.changes?.body?.from };
+      return {
+        type: eventType,
+        previousBody: p.changes?.body?.from,
+        previousBaseRef: p.changes?.base?.ref.from,
+      };
     }
     case EventType.PULL_REQUEST_CLOSED: {
       const p = payload as PullRequestClosedEvent;

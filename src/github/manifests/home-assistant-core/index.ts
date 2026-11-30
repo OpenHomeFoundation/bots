@@ -15,6 +15,7 @@ import { mentionCodeOwners } from "../../rules/code-owner-mention.js";
 import { forbiddenFiles } from "../../rules/forbidden-files.js";
 import { mergeConflict } from "../../rules/merge-conflict.js";
 import { mergeTarget } from "../../rules/merge-target.js";
+import { pokeStacked } from "../../rules/poke-stacked.js";
 import { setIntegration } from "../../rules/set-integration.js";
 import {
   HomeAssistantRepository,
@@ -80,6 +81,7 @@ export const homeAssistantCore: RepoManifest = {
     // Mergeability
     mergeConflict,
     mergeTarget({ base: "dev" }),
+    pokeStacked({ base: "dev" }),
 
     // Review
     platinumApproval,

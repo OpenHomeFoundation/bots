@@ -34,7 +34,7 @@ export interface FakeWorld {
   members?: string[];
   /** team slug → member logins. */
   teamMembers?: Record<string, string[]>;
-  /** Open pull requests (pulls.list), filtered by the request's `head`. */
+  /** Open pull requests (pulls.list) on this repo's own branches, filtered by `head` or `base`. */
   openPullRequests?: { number: number; head: string; base: string }[];
   /** pulls.listReviews page. */
   reviews?: Record<string, unknown>[];
@@ -369,11 +369,16 @@ export function createFakeGitHub(world: FakeWorld = {}): FakeGitHub {
     },
     pulls: {
       list: endpointFn(async (params) => {
-        const p = params as { owner: string; head?: string };
+        const p = params as { owner: string; repo: string; head?: string; base?: string };
+        const repo = { full_name: `${p.owner}/${p.repo}` };
         return {
           data: (world.openPullRequests ?? [])
-            .filter((pr) => p.head === `${p.owner}:${pr.head}`)
-            .map((pr) => ({ number: pr.number, base: { ref: pr.base } })),
+            .filter((pr) => (p.base ? p.base === pr.base : p.head === `${p.owner}:${pr.head}`))
+            .map((pr) => ({
+              number: pr.number,
+              head: { ref: pr.head, repo },
+              base: { ref: pr.base, repo },
+            })),
         };
       }),
       get: endpointFn(async (params) => {
