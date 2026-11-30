@@ -2,11 +2,11 @@ import { EventType } from "../../../engine/event.js";
 import type { RuleContext } from "../../../engine/model/rule-context.js";
 import { type CheckOutcome, check } from "../../../engine/rule.js";
 import { addedActions } from "../helpers/actions.js";
+import { NEW_INTEGRATION_LABEL } from "../helpers/change-type.js";
 import { addedLines } from "../helpers/integration-manifest.js";
 import { isNewIntegrationPR } from "../helpers/new-integration.js";
 import { type ParsedPath, parseFiles } from "../helpers/parse-path.js";
 import { isReleasePR } from "../helpers/release-pr.js";
-import { NEW_INTEGRATION_LABEL } from "./change-type.js";
 
 type HandledEvent =
   | EventType.PULL_REQUEST_OPENED
@@ -17,8 +17,41 @@ type HandledEvent =
   | EventType.PULL_REQUEST_SYNCHRONIZE
   | EventType.ON_DEMAND;
 
+/** A config flow step that belongs in a follow-up PR, not the initial one. */
+const DEFERRED_FLOW_STEP = /^\s*(?:async\s+)?def\s+async_step_(reauth|reconfigure)\w*\s*\(/gm;
+
+/**
+ * The reauth/reconfigure flows the PR's config flows add. Reads the added
+ * lines of the diff; when GitHub omits the patch (large files), falls back to
+ * the file at the PR's head commit.
+ */
+async function deferredFlows(
+  ctx: RuleContext<HandledEvent>,
+  parsed: ParsedPath[],
+): Promise<Set<string>> {
+  const found = new Set<string>();
+  for (const p of parsed) {
+    if (p.type !== "component" || p.filename !== "config_flow.py" || p.status === "removed") {
+      continue;
+    }
+    const source = p.file.patch ? addedLines(p.file.patch) : await ctx.repoFile(p.path);
+    if (!source) continue;
+    for (const match of source.matchAll(DEFERRED_FLOW_STEP)) found.add(match[1]);
+  }
+  return found;
+}
+
 /** Matches a module-level `async_migrate_entry` definition. */
 const MIGRATE_ENTRY_PATTERN = /^\s*async\s+def\s+async_migrate_entry\b/m;
+
+const REVIEW_PROCESS =
+  "[review process](https://developers.home-assistant.io/docs/review-process/#home-assistant-core)";
+
+const LIST = new Intl.ListFormat("en", { type: "conjunction" });
+
+function isAddedInit(p: ParsedPath): boolean {
+  return p.type === "component" && p.filename === "__init__.py" && p.status === "added";
+}
 
 /**
  * Whether an integration `__init__.py` the PR adds defines `async_migrate_entry`.
@@ -29,10 +62,7 @@ async function definesMigrateEntry(
   ctx: RuleContext<HandledEvent>,
   parsed: ParsedPath[],
 ): Promise<boolean> {
-  const inits = parsed.filter(
-    (p) => p.type === "component" && p.filename === "__init__.py" && p.status === "added",
-  );
-  for (const init of inits) {
+  for (const init of parsed.filter(isAddedInit)) {
     const content = init.file.patch ? addedLines(init.file.patch) : await ctx.repoFile(init.path);
     if (content && MIGRATE_ENTRY_PATTERN.test(content)) return true;
   }
@@ -54,30 +84,22 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | 
 
   const issues: string[] = [];
 
-  const hasMultiplePlatforms = parsed.filter((p) => p.type === "platform").length > 1;
-  if (hasMultiplePlatforms) {
+  // Changes to existing integrations in the same PR are not the new one's.
+  const added = new Set(parsed.filter(isAddedInit).map((p) => p.component));
+  const own = parsed.filter((p) => added.has(p.component));
+
+  const platforms = own.flatMap((p) => (p.type === "platform" ? [`\`${p.platform}\``] : []));
+  if (platforms.length > 1) {
     issues.push(
-      "Limit included platforms to a single platform. See the " +
-        "[review process](https://developers.home-assistant.io/docs/review-process/#home-assistant-core).",
+      `A new integration starts with a single platform, but this PR adds ${LIST.format(platforms.sort())}. ` +
+        `Move all but one to follow-up PRs. See the ${REVIEW_PROCESS}.`,
     );
   }
 
-  const hasBrandFolder = parsed.some((p) => p.type === "brand");
-  if (hasBrandFolder) {
-    issues.push(
-      "Remove the `brand` folder — brand assets don't belong in core. See the " +
-        "[brand images docs](https://developers.home-assistant.io/docs/core/integration/brand_images).",
-    );
-  }
-
-  const hasDiagnostics = parsed.some(
-    (p) => p.type === "component" && p.filename === "diagnostics.py",
-  );
-  if (hasDiagnostics) {
+  if (own.some((p) => p.type === "component" && p.filename === "diagnostics.py")) {
     issues.push(
       "Remove `diagnostics.py` — diagnostics should be added in a follow-up PR once the " +
-        "integration is merged. See the " +
-        "[review process](https://developers.home-assistant.io/docs/review-process/#home-assistant-core).",
+        `integration is merged. See the ${REVIEW_PROCESS}.`,
     );
   }
 
@@ -89,28 +111,35 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | 
     );
   }
 
-  const actions = addedActions(parsed);
-  const hasPlatform = parsed.some((p) => p.type === "platform");
+  const actions = addedActions(own);
+  const hasPlatform = own.some((p) => p.type === "platform");
   if (hasPlatform && actions.length > 0) {
     issues.push(
       `Remove the actions (${actions.join(", ")}) — add them in a follow-up PR once the ` +
-        "integration and its platform are merged. See the " +
-        "[review process](https://developers.home-assistant.io/docs/review-process/#home-assistant-core).",
+        `integration and its platform are merged. See the ${REVIEW_PROCESS}.`,
+    );
+  }
+
+  const flows = [...(await deferredFlows(ctx, own))].sort().map((f) => `\`${f}\``);
+  if (flows.length > 0) {
+    issues.push(
+      `Remove the ${LIST.format(flows)} flow${flows.length > 1 ? "s" : ""} — keep the initial ` +
+        `PR minimal and add these in a follow-up PR. See the ${REVIEW_PROCESS}.`,
     );
   }
 
   if (issues.length === 0) {
     return { status: "pass", message: "Validation passed." };
   }
-  return { status: "fail", message: issues.map((i) => `- ${i}`).join("\n") };
+  return { status: "fail", message: issues.join("\n") };
 }
 
 export const newIntegrationValidation = check({
   id: "new-integration-validation",
   title: "New integration validation",
   description:
-    "Validates new-integration PRs for platform count, brand folder placement, diagnostics, " +
-    "config entry migrations and actions",
+    "Validates new-integration PRs for platform count, diagnostics, config entry migrations, " +
+    "actions, and reauth/reconfigure flows (which belong in follow-up PRs)",
   events: [
     EventType.PULL_REQUEST_OPENED,
     EventType.PULL_REQUEST_REOPENED,
