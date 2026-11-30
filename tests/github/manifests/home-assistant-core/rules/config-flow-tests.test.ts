@@ -92,6 +92,17 @@ describe("config-flow-tests", () => {
     expect(result?.section?.status).toBe("skip");
   });
 
+  it("re-evaluates when the PR is edited, as a retarget changes the outcome", async () => {
+    const context = createMockContext({
+      eventType: EventType.PULL_REQUEST_EDITED,
+      payload: { pull_request: { head: { sha: "abc123" }, base: { ref: "dev" }, labels: [] } },
+    });
+    mockPRFiles(context, [makeFile("homeassistant/components/hue/config_flow.py")]);
+
+    const result = await runRule(configFlowTests, context);
+    expect(result?.section).toMatchObject({ id: "config-flow-tests", status: "fail" });
+  });
+
   it("skips release PRs", async () => {
     const context = createMockContext({
       eventType: EventType.ON_DEMAND,

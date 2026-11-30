@@ -10,6 +10,7 @@ const CONFIG_FLOW_TESTS_URL =
 type HandledEvent =
   | EventType.PULL_REQUEST_OPENED
   | EventType.PULL_REQUEST_REOPENED
+  | EventType.PULL_REQUEST_EDITED
   | EventType.PULL_REQUEST_SYNCHRONIZE
   | EventType.ON_DEMAND;
 
@@ -58,6 +59,7 @@ export const configFlowTests = check({
   events: [
     EventType.PULL_REQUEST_OPENED,
     EventType.PULL_REQUEST_REOPENED,
+    EventType.PULL_REQUEST_EDITED,
     EventType.PULL_REQUEST_SYNCHRONIZE,
     EventType.ON_DEMAND,
   ],
