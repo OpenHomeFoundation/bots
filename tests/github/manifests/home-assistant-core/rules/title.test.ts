@@ -44,10 +44,40 @@ async function run({
 }
 
 describe("title", () => {
-  it("fails style problems in other PRs", async () => {
-    const section = await run({ title: "iometer: add a sensor" });
+  it.each([
+    "Add diagnostics to Schlage",
+    "Replace `foo` with `bar`",
+    "Bump aioshelly to 14.5.0",
+    "Handle the Z-Wave: Long Range case",
+    "Wait for the first update...",
+    "Use the new API in Hue - part 2",
+    "A".repeat(72),
+  ])("accepts %s", async (title) => {
+    expect(await run({ title })).toMatchObject({ status: "pass" });
+  });
+
+  it.each([
+    ["hue: add a light", "prefix"],
+    ["Velbus: add a button", "prefix"],
+    ["fix(hue): handle timeouts", "prefix"],
+    ["feat!: drop YAML", "prefix"],
+    ["[hue] Add a light", "prefix"],
+    ["DAIKIN AC - Add a sensor", "prefix"],
+    ["WTH: Show the unit", "prefix"],
+    ["add a light to Hue", "capital"],
+    ["Add a light to Hue.", "dot"],
+    ["Use send_command method from coordinator for switch commands in Elect…", "cut off"],
+    ["A".repeat(73), "it has 73"],
+    ["Fix Hue lights #1234", "number"],
+  ])("rejects %s", async (title, problem) => {
+    const section = await run({ title });
     expect(section?.status).toBe("fail");
-    expect(section?.message).toContain("prefix");
+    expect(section?.message.split("\n")).toEqual([expect.stringContaining(problem)]);
+  });
+
+  it("reports every problem", async () => {
+    const section = await run({ title: "add a light (#1)." });
+    expect(section?.message.split("\n")).toHaveLength(3);
   });
 
   it.each([
