@@ -99,6 +99,21 @@ describe("file-shape", () => {
       expect(result?.labels).toContain("new-integration");
     });
 
+    it("does not add new-integration when an existing integration gains a subpackage", async () => {
+      const context = createMockContext({ eventType: EventType.PULL_REQUEST_OPENED });
+      mockPRFiles(context, [
+        makeFile("homeassistant/components/knx/storage/migration/__init__.py", {
+          status: "added",
+        }),
+        makeFile("homeassistant/components/knx/storage/migration/manifest.json", {
+          status: "added",
+        }),
+      ]);
+
+      const result = await runRule(fileShape, context);
+      expect(result?.labels ?? []).not.toContain("new-integration");
+    });
+
     it("does not add new-integration when __init__.py is only modified", async () => {
       const context = createMockContext({ eventType: EventType.PULL_REQUEST_OPENED });
       mockPRFiles(context, [

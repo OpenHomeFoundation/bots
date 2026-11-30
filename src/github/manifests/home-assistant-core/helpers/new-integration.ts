@@ -13,7 +13,9 @@ export function newIntegrationDomains(parsed: ParsedPath[]): Set<string> {
       f.type === "component" &&
       f.status === "added" &&
       f.component &&
-      INTEGRATION_ROOT_FILES.has(f.filename)
+      INTEGRATION_ROOT_FILES.has(f.filename) &&
+      // A subpackage of an existing integration has an `__init__.py` too.
+      f.path === `homeassistant/components/${f.component}/${f.filename}`
         ? [f.component]
         : [],
     ),

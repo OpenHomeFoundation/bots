@@ -122,6 +122,19 @@ describe("new-integration-validation", () => {
     expect(result?.section?.message).toContain("this PR adds `brand_a` and `brand_b`.");
   });
 
+  it("does not count a subpackage added to an existing integration", async () => {
+    const context = newIntegrationContext();
+    mockPRFiles(context, [
+      makeFile("homeassistant/components/mydevice/__init__.py"),
+      makeFile("homeassistant/components/mydevice/sensor.py"),
+      makeFile("homeassistant/components/knx/storage/migration/__init__.py"),
+      makeFile("homeassistant/components/knx/light.py", "modified"),
+    ]);
+
+    const result = await runRule(newIntegrationValidation, context);
+    expect(result?.section?.status).toBe("pass");
+  });
+
   it("ignores platforms and diagnostics of existing integrations the PR touches", async () => {
     const context = newIntegrationContext();
     mockPRFiles(context, [
