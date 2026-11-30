@@ -85,6 +85,26 @@ describe("new-integration-validation", () => {
     );
   });
 
+  it("fails when multiple integrations are added, virtual ones included", async () => {
+    const context = newIntegrationContext();
+    mockPRFiles(context, [
+      makeFile("homeassistant/components/mydevice/__init__.py"),
+      makeFile("homeassistant/components/mydevice/manifest.json"),
+      makeFile("homeassistant/components/mydevice/sensor.py"),
+      makeFile("homeassistant/components/mybrand/__init__.py"),
+      makeFile("homeassistant/components/mybrand/manifest.json"),
+      makeFile("homeassistant/components/other/__init__.py"),
+      makeFile("homeassistant/components/other/sensor.py"),
+    ]);
+
+    const result = await runRule(newIntegrationValidation, context);
+    expect(result?.section?.status).toBe("fail");
+    expect(result?.section?.message).toMatch(
+      /^A PR should only add a single new integration, but this PR adds `mybrand`, `mydevice`, and `other`\./,
+    );
+    expect(result?.section?.message).not.toContain("single platform");
+  });
+
   it("ignores platforms and diagnostics of existing integrations the PR touches", async () => {
     const context = newIntegrationContext();
     mockPRFiles(context, [
