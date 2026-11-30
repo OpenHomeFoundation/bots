@@ -110,16 +110,11 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | 
     );
   }
 
-  const flows = await deferredFlows(ctx, parsed);
-  if (flows.size > 0) {
-    const names = [...flows]
-      .sort()
-      .map((f) => `\`${f}\``)
-      .join(" and ");
+  const flows = [...(await deferredFlows(ctx, own))].sort().map((f) => `\`${f}\``);
+  if (flows.length > 0) {
     issues.push(
-      `Remove the ${names} flow${flows.size > 1 ? "s" : ""} — keep the initial PR minimal ` +
-        "and add these in a follow-up PR. See the " +
-        "[review process](https://developers.home-assistant.io/docs/review-process/#home-assistant-core).",
+      `Remove the ${LIST.format(flows)} flow${flows.length > 1 ? "s" : ""} — keep the initial ` +
+        `PR minimal and add these in a follow-up PR. See the ${REVIEW_PROCESS}.`,
     );
   }
 
@@ -133,8 +128,8 @@ export const newIntegrationValidation = check({
   id: "new-integration-validation",
   title: "New integration validation",
   description:
-    "Validates new-integration PRs for platform count, diagnostics, " +
-    "config entry migrations, and reauth/reconfigure flows (which belong in follow-up PRs)",
+    "Validates new-integration PRs for platform count, diagnostics, config entry migrations, " +
+    "and reauth/reconfigure flows (which belong in follow-up PRs)",
   events: [
     EventType.PULL_REQUEST_OPENED,
     EventType.PULL_REQUEST_REOPENED,

@@ -343,6 +343,30 @@ describe("new-integration-validation", () => {
       expect(result?.section?.status).toBe("pass");
     });
 
+    it("ignores flows added to an existing integration in the same PR", async () => {
+      const context = newIntegrationContext();
+      mockPRFiles(context, [
+        makeFile("homeassistant/components/mydevice/__init__.py"),
+        makeFile(
+          "homeassistant/components/mydevice/config_flow.py",
+          "added",
+          FLOW_HEADER.join("\n"),
+        ),
+        makeFile(
+          "homeassistant/components/other/config_flow.py",
+          "modified",
+          [
+            "@@ -10,0 +11,2 @@",
+            "+    async def async_step_reauth(self, entry_data):",
+            "+        pass",
+          ].join("\n"),
+        ),
+      ]);
+
+      const result = await runRule(newIntegrationValidation, context);
+      expect(result?.section?.status).toBe("pass");
+    });
+
     it("reads the file at the head commit when GitHub omits the patch", async () => {
       const github = createFakeGitHub({
         contents: {
