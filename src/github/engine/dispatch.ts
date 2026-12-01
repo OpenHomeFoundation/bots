@@ -3,6 +3,7 @@ import { log } from "../../log.js";
 import { type ItemRef, slugOf } from "../../util/item-ref.js";
 import { withItemLock } from "../item-lock.js";
 import { evaluatePR } from "./evaluate.js";
+import { recordEvaluation } from "./evaluations.js";
 import { EventType } from "./event.js";
 import type { CommandContext } from "./model/command-context.js";
 import { type RuleContext, ruleContextFromPullRequest } from "./model/rule-context.js";
@@ -400,6 +401,12 @@ export async function dispatch(context: RuleContext): Promise<DispatchResult> {
   if (await context.target.locked()) {
     log.info("dispatch: skipped, item is locked");
     return { statuses: [], effects: [] };
+  }
+  if (
+    context.eventType === EventType.ON_DEMAND ||
+    context.eventType === EventType.ISSUES_ON_DEMAND
+  ) {
+    recordEvaluation(`${context.repo.fullName}#${context.number}`, startedAt);
   }
   const knownSectionIds = await collectKnownStatusSectionIds(context);
   const dashboardEnabled = context.repoConfig.dashboard ?? false;
