@@ -1,7 +1,9 @@
 import { EventType } from "../../../engine/event.js";
+import type { ListPullRequestFiles } from "../../../engine/model/pull-request.js";
 import type { RuleContext } from "../../../engine/model/rule-context.js";
 import { type CheckOutcome, check } from "../../../engine/rule.js";
-import { qualityScaleTitle } from "../helpers/quality-scale-title.js";
+import { fetchIntegrationManifest } from "../../../helpers/integration-manifest.js";
+import { tierChange } from "../helpers/manifest-change.js";
 import { isReleasePR } from "../helpers/release-pr.js";
 
 type HandledEvent =
@@ -37,6 +39,24 @@ function styleProblems(title: string): string[] {
     problems.push("Move the issue or pull request number from the title to the description.");
   }
   return problems;
+}
+
+/**
+ * `Set quality scale to <tier> in <integration>` for a PR that changes nothing
+ * but the tier, with the name the integration has on dev. The "Manifest" check
+ * flags a tier change that doesn't stand alone, which has no expected title.
+ */
+async function qualityScaleTitle(
+  files: ListPullRequestFiles,
+): Promise<{ suggestion: string; matches: (title: string) => boolean } | undefined> {
+  const change = tierChange(files);
+  if (!change?.standalone) return undefined;
+  const text = `Set quality scale to ${change.tier} in`;
+  const name = (await fetchIntegrationManifest(change.domain))?.name;
+  return {
+    matches: (title) => (name ? title === `${text} ${name}` : title.startsWith(`${text} `)),
+    suggestion: `${text} ${name ?? change.domain}`,
+  };
 }
 
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome> {
