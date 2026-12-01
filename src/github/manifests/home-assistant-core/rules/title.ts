@@ -61,11 +61,13 @@ function bumpTitles({ name, version }: Bump): string[] {
   return titles;
 }
 
-function bumpTitle(files: ListPullRequestFiles): Expectation | undefined {
+function bumpTitle(files: ListPullRequestFiles, ticked: boolean): Expectation | undefined {
   const bump = singleBump(files);
   if (!bump) return;
-  // A bump next to code can be a feature or fix that happens to need it.
+  // A bump next to code is often a feature or fix that happens to need it, so
+  // it is only flagged when the author says it is a bump, and only as a warning.
   const uncertain = touchesCode(files);
+  if (uncertain && !ticked) return;
   const titles = bumpTitles(bump);
   return {
     matches: (title) => titles.includes(title),
@@ -81,8 +83,8 @@ async function expectedTitle(
   ctx: RuleContext<HandledEvent>,
   body: string | null,
 ): Promise<Expectation | undefined> {
-  if (!pickedTypeLabels(body).includes("dependency")) return;
-  return bumpTitle(await ctx.target.files());
+  const ticked = pickedTypeLabels(body).includes("dependency");
+  return bumpTitle(await ctx.target.files(), ticked);
 }
 
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome> {

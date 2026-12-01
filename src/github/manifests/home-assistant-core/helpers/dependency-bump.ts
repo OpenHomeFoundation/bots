@@ -1,8 +1,11 @@
 import type { ListPullRequestFiles } from "../../../engine/model/pull-request.js";
 
-/** Requirement files whose diff carries the `pkg==version` pins. */
+/**
+ * Requirement files whose diff carries the `pkg==version` pins. Not
+ * `package_constraints.txt`: a real bump repeats its pin in these, and a pin
+ * found only there constrains an indirect dependency.
+ */
 const REQUIREMENT_FILES = new Set([
-  "package_constraints.txt",
   "requirements.txt",
   "requirements_all.txt",
   "requirements_docs.txt",
@@ -11,7 +14,12 @@ const REQUIREMENT_FILES = new Set([
 ]);
 
 /** Files a bump touches without changing any code. */
-const BUMP_FILES = new Set([...REQUIREMENT_FILES, "manifest.json", "pyproject.toml"]);
+const BUMP_FILES = new Set([
+  ...REQUIREMENT_FILES,
+  "manifest.json",
+  "package_constraints.txt",
+  "pyproject.toml",
+]);
 
 const PIN = /^([+-])([A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[^\]]*\])?==([^\s;#]+)\s*$/;
 

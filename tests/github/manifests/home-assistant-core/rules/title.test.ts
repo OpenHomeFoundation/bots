@@ -96,8 +96,15 @@ describe("title", () => {
       expect(section?.message).toContain("if the bump is its purpose");
     });
 
-    it("needs the Dependency upgrade box", async () => {
+    it("doesn't need the Dependency upgrade box without code changes", async () => {
       expect(await run({ title: "Fix reconnects in iometer", files: BUMP_FILES })).toMatchObject({
+        status: "fail",
+      });
+    });
+
+    it("needs the Dependency upgrade box next to code", async () => {
+      const files = [...BUMP_FILES, component("sensor.py")];
+      expect(await run({ title: "Add a sensor to iometer", files })).toMatchObject({
         status: "pass",
       });
     });
