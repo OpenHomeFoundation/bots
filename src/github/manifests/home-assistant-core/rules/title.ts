@@ -1,6 +1,7 @@
 import { EventType } from "../../../engine/event.js";
 import type { RuleContext } from "../../../engine/model/rule-context.js";
 import { type CheckOutcome, check } from "../../../engine/rule.js";
+import { qualityScaleTitle } from "../helpers/quality-scale-title.js";
 import { isReleasePR } from "../helpers/release-pr.js";
 
 type HandledEvent =
@@ -47,6 +48,14 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome> {
   const title = (await pr.title()).trim();
   if (/^revert\b/i.test(title)) return { status: "skip", message: "Not checked on reverts." };
 
+  const qualityScale = await qualityScaleTitle(await pr.files());
+  if (qualityScale && "problem" in qualityScale) {
+    return { status: "fail", message: qualityScale.problem };
+  }
+  if (qualityScale && !qualityScale.matches(title)) {
+    return { status: "fail", message: `Rename this PR to \`${qualityScale.suggestion}\`.` };
+  }
+
   const problems = styleProblems(title);
   return problems.length > 0
     ? { status: "fail", message: problems.join("\n") }
@@ -57,7 +66,8 @@ export const title = check({
   id: "title",
   title: "PR title",
   description:
-    "Fails titles with a prefix, a lowercase first letter, a trailing dot, an issue number or more than 72 characters.",
+    "Fails quality scale changes that aren't titled in the usual form, " +
+    "and any title with a prefix, a lowercase first letter, a trailing dot, an issue number or more than 72 characters.",
   allowBots: false,
   events: [
     EventType.PULL_REQUEST_OPENED,

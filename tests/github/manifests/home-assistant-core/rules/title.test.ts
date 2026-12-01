@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EventType } from "../../../../../src/github/engine/event.js";
+import { resetIntegrationManifests } from "../../../../../src/github/helpers/integration-manifest.js";
 import { title as titleRule } from "../../../../../src/github/manifests/home-assistant-core/rules/title.js";
 import { createMockContext, mockPRFiles, runRule } from "../../../helpers/mock-context.js";
 
@@ -41,6 +42,89 @@ async function run({
 }
 
 describe("title", () => {
+  describe("quality scale", () => {
+    const HASSFEST_LIST = "script/hassfest/quality_scale.py";
+    const TIER_PATCH = '-  "quality_scale": "silver",\n+  "quality_scale": "gold",';
+    const fetchMock = vi.fn();
+
+    beforeEach(() => {
+      resetIntegrationManifests();
+      vi.stubGlobal("fetch", fetchMock);
+      fetchMock.mockResolvedValue({
+        ok: true,
+        json: async () => ({ domain: "iometer", name: "IOmeter (local)" }),
+      });
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      fetchMock.mockReset();
+    });
+
+    it.each([
+      ["Update quality scale rules in", [component("quality_scale.yaml")]],
+      [
+        "Add quality scale file to",
+        [component("quality_scale.yaml", "", "added"), makeFile(HASSFEST_LIST)],
+      ],
+      ["Set quality scale to gold in", [component("manifest.json", TIER_PATCH)]],
+      [
+        "Set quality scale to gold in",
+        [component("manifest.json", TIER_PATCH), component("quality_scale.yaml")],
+      ],
+      [
+        "Set quality scale to gold in",
+        [component("manifest.json", TIER_PATCH), makeFile(HASSFEST_LIST)],
+      ],
+    ])("wants %s <integration>", async (text, files) => {
+      const expected = `${text} IOmeter (local)`;
+      expect(await run({ title: expected, files })).toMatchObject({ status: "pass" });
+
+      for (const title of ["Mark things as done", `${text} iometer`, `${text} IOmeter`]) {
+        const section = await run({ title, files });
+        expect(section?.status).toBe("fail");
+        expect(section?.message).toBe(`Rename this PR to \`${expected}\`.`);
+      }
+    });
+
+    it("fails other manifest changes next to the tier", async () => {
+      const patch = `${TIER_PATCH}\n-  "codeowners": ["@a"],\n+  "codeowners": ["@a", "@b"],`;
+      const section = await run({
+        title: "Set quality scale to gold in IOmeter (local)",
+        files: [component("manifest.json", patch)],
+      });
+      expect(section?.status).toBe("fail");
+      expect(section?.message).toContain("separate PR");
+    });
+
+    it("accepts any name when the manifest can't be read", async () => {
+      fetchMock.mockResolvedValue({ ok: false, status: 404 });
+      const files = [component("quality_scale.yaml")];
+      expect(await run({ title: "Update quality scale rules in Foo", files })).toMatchObject({
+        status: "pass",
+      });
+    });
+
+    it.each([
+      ["code", [component("quality_scale.yaml"), component("sensor.py")]],
+      ["tests", [component("quality_scale.yaml"), makeFile("tests/components/iometer/a.py")]],
+      [
+        "another integration",
+        [
+          component("quality_scale.yaml"),
+          makeFile("homeassistant/components/other/quality_scale.yaml"),
+        ],
+      ],
+      [
+        "a manifest without a tier change",
+        [component("manifest.json", '-  "name": "A"\n+  "name": "B"')],
+      ],
+      ["a new manifest", [component("manifest.json", TIER_PATCH, "added")]],
+    ])("leaves rules changed with %s alone", async (_name, files) => {
+      expect(await run({ title: "Add diagnostics", files })).toMatchObject({ status: "pass" });
+    });
+  });
+
   it.each([
     "Add diagnostics to Schlage",
     "Replace `foo` with `bar`",
