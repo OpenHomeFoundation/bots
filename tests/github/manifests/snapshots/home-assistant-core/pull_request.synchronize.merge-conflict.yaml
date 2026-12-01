@@ -80,6 +80,9 @@ effects:
       </details>
   - type: addLabels
     labels:
+      - merge-conflict
+  - type: addLabels
+    labels:
       - bugfix
   - type: addLabels
     labels:

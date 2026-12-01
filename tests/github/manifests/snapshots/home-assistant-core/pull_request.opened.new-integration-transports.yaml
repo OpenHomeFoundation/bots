@@ -47,6 +47,9 @@ effects:
   - type: addLabels
     labels:
       - "transport: modbus"
+  - type: removeLabels
+    labels:
+      - merge-conflict
   - type: addLabels
     labels:
       - new-integration

@@ -8,6 +8,8 @@ type HandledEvent =
   | EventType.PULL_REQUEST_SYNCHRONIZE
   | EventType.ON_DEMAND;
 
+export const MERGE_CONFLICT_LABEL = "merge-conflict";
+
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | undefined> {
   const mergeableState = await ctx.target.mergeableState();
 
@@ -19,20 +21,25 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | 
   // Report "pass" so the stale fail is cleared; a genuine conflict re-fails on
   // the next event once GitHub has settled the state.
   if (mergeableState === "unknown") {
-    return { status: "pass", message: "Merge status is being recalculated by GitHub." };
+    return {
+      status: "pass",
+      message: "Merge status is being recalculated by GitHub.",
+      effects: [{ type: "removeLabels", labels: [MERGE_CONFLICT_LABEL] }],
+    };
   }
 
   const isDirty = mergeableState === "dirty";
   return {
     status: isDirty ? "fail" : "pass",
     message: isDirty ? "Branch has merge conflicts with the base." : "No merge conflicts.",
+    effects: [{ type: isDirty ? "addLabels" : "removeLabels", labels: [MERGE_CONFLICT_LABEL] }],
   };
 }
 
 export const mergeConflict = check({
   id: "merge-conflict",
   title: "Merge conflicts",
-  description: "Surfaces merge-conflict state as a dashboard row",
+  description: "Surfaces merge-conflict state as a dashboard row and a `merge-conflict` label",
   events: [
     EventType.PULL_REQUEST_OPENED,
     EventType.PULL_REQUEST_REOPENED,

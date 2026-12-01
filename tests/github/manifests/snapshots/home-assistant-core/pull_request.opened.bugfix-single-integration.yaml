@@ -81,6 +81,9 @@ effects:
       - `update-branch` — Updates the pull request branch with the base branch. *(code owners)*
 
       </details>
+  - type: removeLabels
+    labels:
+      - merge-conflict
   - type: addLabels
     labels:
       - bugfix

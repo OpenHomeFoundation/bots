@@ -18,6 +18,7 @@ describe("merge-conflict", () => {
       id: "merge-conflict",
       status: "fail",
     });
+    expect(result?.effects).toEqual([{ type: "addLabels", labels: ["merge-conflict"] }]);
   });
 
   it("emits a pass dashboard row when the PR is clean", async () => {
@@ -34,6 +35,7 @@ describe("merge-conflict", () => {
       id: "merge-conflict",
       status: "pass",
     });
+    expect(result?.effects).toEqual([{ type: "removeLabels", labels: ["merge-conflict"] }]);
   });
 
   it("passes while mergeable_state is unknown so a stale fail can't persist", async () => {
@@ -47,6 +49,7 @@ describe("merge-conflict", () => {
 
     const result = await runRule(mergeConflict, context);
     expect(result?.section?.status).toBe("pass");
+    expect(result?.effects).toEqual([{ type: "removeLabels", labels: ["merge-conflict"] }]);
   });
 
   it("listens to opened/reopened/synchronize", () => {
