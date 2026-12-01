@@ -45,6 +45,8 @@ describe("title", () => {
   describe("quality scale", () => {
     const HASSFEST_LIST = "script/hassfest/quality_scale.py";
     const TIER_PATCH = '-  "quality_scale": "silver",\n+  "quality_scale": "gold",';
+    const FIRST_TIER_PATCH =
+      '-  "requirements": ["iometer==1"]\n+  "requirements": ["iometer==1"],\n+  "quality_scale": "gold"';
     const fetchMock = vi.fn();
 
     beforeEach(() => {
@@ -68,9 +70,10 @@ describe("title", () => {
         [component("quality_scale.yaml", "", "added"), makeFile(HASSFEST_LIST)],
       ],
       ["Set quality scale to gold in", [component("manifest.json", TIER_PATCH)]],
+      ["Set quality scale to gold in", [component("manifest.json", FIRST_TIER_PATCH)]],
       [
         "Set quality scale to gold in",
-        [component("manifest.json", TIER_PATCH), makeFile(HASSFEST_LIST)],
+        [component("manifest.json", FIRST_TIER_PATCH), makeFile(HASSFEST_LIST)],
       ],
     ])("wants %s <integration>", async (text, files) => {
       const expected = `${text} IOmeter (local)`;
@@ -98,6 +101,15 @@ describe("title", () => {
         "a new rules file",
         [component("manifest.json", TIER_PATCH), component("quality_scale.yaml", "", "added")],
       ],
+      [
+        "a first tier and a new rules file",
+        [
+          component("manifest.json", FIRST_TIER_PATCH),
+          component("quality_scale.yaml", "", "added"),
+          makeFile(HASSFEST_LIST),
+        ],
+      ],
+      ["the hassfest list", [component("manifest.json", TIER_PATCH), makeFile(HASSFEST_LIST)]],
     ])("fails a tier change with %s", async (_name, files) => {
       const section = await run({ title: "Set quality scale to gold in IOmeter (local)", files });
       expect(section?.status).toBe("fail");

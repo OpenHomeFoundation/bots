@@ -13,12 +13,17 @@ export type QualityScaleTitle =
   | { problem: string };
 
 /**
- * The tier a manifest patch sets, and whether it changes anything else. A
- * line before a new last key gains a comma, which is not a change.
+ * The tier a manifest patch sets, the one it replaces, and whether it changes
+ * anything else. A line before a new last key gains a comma, which is not a change.
  */
-export function manifestChange(patch: string): { tier?: string; other: boolean } {
+export function manifestChange(patch: string): {
+  tier?: string;
+  previous?: string;
+  other: boolean;
+} {
   const changed = { "+": [] as string[], "-": [] as string[] };
   let tier: string | undefined;
+  let previous: string | undefined;
   for (const line of patch.split("\n")) {
     const sign = line[0];
     if (sign !== "+" && sign !== "-") continue;
@@ -26,9 +31,10 @@ export function manifestChange(patch: string): { tier?: string; other: boolean }
     const scale = /^"quality_scale":\s*"([^"]+)"$/.exec(content);
     if (!scale) changed[sign].push(content);
     else if (sign === "+") tier = scale[1];
+    else previous = scale[1];
   }
   const other = changed["+"].sort().join("\n") !== changed["-"].sort().join("\n");
-  return { tier, other };
+  return { tier, previous, other };
 }
 
 /** `<text> <integration>`, with the name the integration has on dev. */
@@ -50,8 +56,12 @@ export async function qualityScaleTitle(
   const domains = new Set<string>();
   let manifest: ListPullRequestFiles[0] | undefined;
   let rules: ListPullRequestFiles[0] | undefined;
+  let hassfest = false;
   for (const file of files) {
-    if (file.filename === HASSFEST_LIST) continue;
+    if (file.filename === HASSFEST_LIST) {
+      hassfest = true;
+      continue;
+    }
     const match = QUALITY_SCALE_FILE.exec(file.filename);
     if (!match) return;
     domains.add(match[1]);
@@ -63,10 +73,11 @@ export async function qualityScaleTitle(
 
   if (manifest) {
     if (manifest.status !== "modified") return;
-    const { tier, other } = manifestChange(manifest.patch ?? "");
+    const { tier, previous, other } = manifestChange(manifest.patch ?? "");
     if (!tier) return;
     // A tier change stands alone: rules and other settings go in separate PRs.
-    if (other || rules) {
+    // Only a first tier may take the integration off the hassfest list.
+    if (other || rules || (previous && hassfest)) {
       return {
         problem:
           "Change only the quality scale tier in this PR, " +
