@@ -170,11 +170,11 @@ describe("title", () => {
       });
     });
 
-    it("needs the Dependency upgrade box next to code", async () => {
+    it("warns next to code without the Dependency upgrade box", async () => {
       const files = [...BUMP_FILES, component("sensor.py")];
-      expect(await run({ title: "Add a sensor to iometer", files })).toMatchObject({
-        status: "pass",
-      });
+      const section = await run({ title: "Add a sensor to iometer", files });
+      expect(section?.status).toBe("warn");
+      expect(section?.message).toContain("move the bump to a separate PR");
     });
 
     it.each([

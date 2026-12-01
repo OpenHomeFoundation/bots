@@ -2,7 +2,6 @@ import { EventType } from "../../../engine/event.js";
 import type { ListPullRequestFiles } from "../../../engine/model/pull-request.js";
 import type { RuleContext } from "../../../engine/model/rule-context.js";
 import { type CheckOutcome, check } from "../../../engine/rule.js";
-import { pickedTypeLabels } from "../helpers/change-type.js";
 import {
   type Bump,
   isUpgrade,
@@ -71,31 +70,26 @@ function bumpTitles(bump: Bump, suffix: string): string[] {
   return titles;
 }
 
-function bumpTitle(files: ListPullRequestFiles, ticked: boolean): Expectation | undefined {
+function bumpTitle(files: ListPullRequestFiles): Expectation | undefined {
   const bump = singleBump(files);
   if (!bump) return;
-  // A bump next to code is often a feature or fix that happens to need it, so
-  // it is only flagged when the author says it is a bump, and only as a warning.
+  // A bump next to code may be a feature or fix that needs it, so it only
+  // warns; such a bump belongs in a PR of its own, ahead of the feature or fix.
   const uncertain = touchesCode(files, bump);
-  if (uncertain && !ticked) return;
   const suffix = uncertain ? " and refactor" : touchesTests(files) ? " and adjust tests" : "";
   const titles = bumpTitles(bump, suffix);
   return {
     matches: (title) => titles.includes(title),
     suggestion: titles[0],
     advice:
-      (uncertain ? " if the bump is its purpose," : "") +
+      (uncertain ? " if the bump is its purpose, or move the bump to a separate PR," : "") +
       " and explain why the bump is needed in the description",
     uncertain,
   };
 }
 
-async function expectedTitle(
-  ctx: RuleContext<HandledEvent>,
-  body: string | null,
-): Promise<Expectation | undefined> {
-  const ticked = pickedTypeLabels(body).includes("dependency");
-  return bumpTitle(await ctx.target.files(), ticked);
+async function expectedTitle(ctx: RuleContext<HandledEvent>): Promise<Expectation | undefined> {
+  return bumpTitle(await ctx.target.files());
 }
 
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome> {
@@ -107,7 +101,7 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome> {
   const title = (await pr.title()).trim();
   if (/^revert\b/i.test(title)) return { status: "skip", message: "Not checked on reverts." };
 
-  const expected = await expectedTitle(ctx, await pr.body());
+  const expected = await expectedTitle(ctx);
   if (expected && !expected.matches(title)) {
     return {
       status: expected.uncertain ? "warn" : "fail",
