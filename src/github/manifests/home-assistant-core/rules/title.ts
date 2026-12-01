@@ -3,7 +3,13 @@ import type { ListPullRequestFiles } from "../../../engine/model/pull-request.js
 import type { RuleContext } from "../../../engine/model/rule-context.js";
 import { type CheckOutcome, check } from "../../../engine/rule.js";
 import { pickedTypeLabels } from "../helpers/change-type.js";
-import { type Bump, singleBump, touchesCode } from "../helpers/dependency-bump.js";
+import {
+  type Bump,
+  isUpgrade,
+  singleBump,
+  touchesCode,
+  touchesTests,
+} from "../helpers/dependency-bump.js";
 import { isReleasePR } from "../helpers/release-pr.js";
 
 type HandledEvent =
@@ -54,10 +60,21 @@ interface Expectation {
 /** Frontend releases are titled `Update frontend to …`. */
 const FRONTEND = "home-assistant-frontend";
 
-/** The titles accepted for a bump: the package as pinned, the new version. */
-function bumpTitles({ name, version }: Bump): string[] {
-  const titles = [`Bump ${name} to ${version}`, `Downgrade ${name} to ${version}`];
-  if (name === FRONTEND) titles.push(`Update frontend to ${version}`);
+/**
+ * The titles accepted for a bump: the package as pinned, the new version,
+ * `and adjust tests` when tests change. The verb follows the direction of the
+ * bump; either is accepted when the versions can't be compared.
+ */
+function bumpTitles(bump: Bump, tests: boolean): string[] {
+  const { name, version } = bump;
+  const upgrade = isUpgrade(bump);
+  const suffix = tests ? " and adjust tests" : "";
+  const titles: string[] = [];
+  if (upgrade !== false) {
+    if (name === FRONTEND) titles.push(`Update frontend to ${version}${suffix}`);
+    titles.push(`Bump ${name} to ${version}${suffix}`);
+  }
+  if (upgrade !== true) titles.push(`Downgrade ${name} to ${version}${suffix}`);
   return titles;
 }
 
@@ -68,10 +85,10 @@ function bumpTitle(files: ListPullRequestFiles, ticked: boolean): Expectation | 
   // it is only flagged when the author says it is a bump, and only as a warning.
   const uncertain = touchesCode(files);
   if (uncertain && !ticked) return;
-  const titles = bumpTitles(bump);
+  const titles = bumpTitles(bump, touchesTests(files));
   return {
     matches: (title) => titles.includes(title),
-    suggestion: `Bump ${bump.name} to ${bump.version}`,
+    suggestion: titles[0],
     advice:
       (uncertain ? " if the bump is its purpose," : "") +
       " and explain why the bump is needed in the description",

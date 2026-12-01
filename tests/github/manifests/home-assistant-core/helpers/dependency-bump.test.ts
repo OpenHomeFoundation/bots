@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ListPullRequestFiles } from "../../../../../src/github/engine/model/pull-request.js";
 import {
+  isUpgrade,
   singleBump,
   touchesCode,
 } from "../../../../../src/github/manifests/home-assistant-core/helpers/dependency-bump.js";
@@ -16,6 +17,7 @@ describe("singleBump", () => {
     expect(bumpOf("-Py_Foo[cli]==1.0\n+Py_Foo[cli]==1.1", "-py-foo==1.0\n+py-foo==1.1")).toEqual({
       name: "Py_Foo",
       version: "1.1",
+      previous: "1.0",
     });
   });
 
@@ -73,5 +75,18 @@ describe("touchesCode", () => {
     ["homeassistant/components/foo/manifest.json", undefined],
   ])("rejects other changes in %s", (filename, patch) => {
     expect(touches(filename, patch)).toBe(true);
+  });
+});
+
+describe("isUpgrade", () => {
+  it.each([
+    ["1.0.2", "1.0.3", true],
+    ["1.9", "1.10", true],
+    ["2", "1.99", false],
+    ["1.0", "1.0.0", undefined],
+    ["1.0.0b1", "1.0.0", undefined],
+    [undefined, "1.0.0", undefined],
+  ])("from %s to %s: %s", (previous, version, expected) => {
+    expect(isUpgrade({ name: "foo", version, previous })).toBe(expected);
   });
 });

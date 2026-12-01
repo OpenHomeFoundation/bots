@@ -50,6 +50,10 @@ describe("title", () => {
   describe("dependency bump", () => {
     const bump = (title: string, extra: Record<string, unknown>[] = []) =>
       run({ title, body: DEPENDENCY_BODY, files: [...BUMP_FILES, ...extra] });
+    const pinMove = (name: string, from: string, to: string) => [
+      makeFile("requirements_all.txt", `-${name}==${from}\n+${name}==${to}`),
+    ];
+    const TEST_FILE = makeFile("tests/components/iometer/test_sensor.py");
 
     it.each([
       "iometer dependency update to 1.0.3",
@@ -61,6 +65,8 @@ describe("title", () => {
       "Bump IOmeter to 1.0.3",
       "bump iometer to 1.0.3",
       "Bump iometer to v1.0.3",
+      "Downgrade iometer to 1.0.3",
+      "Bump iometer to 1.0.3 and adjust tests",
     ])("fails %s", async (title) => {
       const section = await bump(title);
       expect(section?.status).toBe("fail");
@@ -68,8 +74,49 @@ describe("title", () => {
       expect(section?.message).toContain("description");
     });
 
-    it.each(["Bump iometer to 1.0.3", "Downgrade iometer to 1.0.3"])("passes %s", async (title) => {
-      expect(await bump(title)).toMatchObject({ status: "pass" });
+    it("passes the expected title", async () => {
+      expect(await bump("Bump iometer to 1.0.3")).toMatchObject({ status: "pass" });
+    });
+
+    it("wants Downgrade for an older version", async () => {
+      const files = pinMove("iometer", "1.0.3", "1.0.2");
+      const section = await run({ title: "Bump iometer to 1.0.2", files });
+      expect(section?.status).toBe("fail");
+      expect(section?.message).toContain("`Downgrade iometer to 1.0.2`");
+      expect(await run({ title: "Downgrade iometer to 1.0.2", files })).toMatchObject({
+        status: "pass",
+      });
+    });
+
+    it("compares versions number by number", async () => {
+      const files = pinMove("iometer", "1.9.0", "1.10.0");
+      expect(await run({ title: "Bump iometer to 1.10.0", files })).toMatchObject({
+        status: "pass",
+      });
+    });
+
+    it("accepts either verb when the versions can't be compared", async () => {
+      const files = pinMove("iometer", "1.0.0b1", "1.0.0");
+      for (const title of ["Bump iometer to 1.0.0", "Downgrade iometer to 1.0.0"]) {
+        expect(await run({ title, files })).toMatchObject({ status: "pass" });
+      }
+    });
+
+    it("wants 'and adjust tests' when tests change", async () => {
+      const section = await bump("Bump iometer to 1.0.3", [TEST_FILE]);
+      expect(section?.status).toBe("fail");
+      expect(section?.message).toContain("`Bump iometer to 1.0.3 and adjust tests`");
+      expect(await bump("Bump iometer to 1.0.3 and adjust tests", [TEST_FILE])).toMatchObject({
+        status: "pass",
+      });
+    });
+
+    it("still checks the length of the expected title", async () => {
+      const name = "a-package-with-a-really-quite-remarkably-long-name";
+      const files = [...pinMove(name, "1", "2"), TEST_FILE];
+      const section = await run({ title: `Bump ${name} to 2 and adjust tests`, files });
+      expect(section?.status).toBe("fail");
+      expect(section?.message).toContain("72 characters");
     });
 
     it.each([
@@ -81,13 +128,8 @@ describe("title", () => {
       ["py_foo.bar", "Bump py_foo.bar to 2", "pass"],
       ["py_foo.bar", "Bump py-foo-bar to 2", "fail"],
     ])("for %s, %s is a %s", async (name, title, status) => {
-      const files = [makeFile("requirements_all.txt", `-${name}==1\n+${name}==2`)];
+      const files = pinMove(name, "1", "2");
       expect(await run({ title, body: DEPENDENCY_BODY, files })).toMatchObject({ status });
-    });
-
-    it("fails with test changes too", async () => {
-      const tests = [makeFile("tests/components/iometer/snapshots/test_sensor.ambr")];
-      expect(await bump("Update iometer", tests)).toMatchObject({ status: "fail" });
     });
 
     it("only warns next to code", async () => {

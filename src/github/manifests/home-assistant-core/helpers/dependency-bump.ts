@@ -37,6 +37,8 @@ function normalize(name: string): string {
 export interface Bump {
   name: string;
   version: string;
+  /** The version it moves from; absent when the requirement files disagree. */
+  previous?: string;
 }
 
 /**
@@ -68,7 +70,29 @@ export function singleBump(files: ListPullRequestFiles): Bump | undefined {
   const [[key, bump]] = added;
   const old = removed.get(key);
   if (!old || old.has(bump.version)) return undefined;
-  return bump;
+  return old.size === 1 ? { ...bump, previous: [...old][0] } : bump;
+}
+
+const PLAIN_VERSION = /^\d+(?:\.\d+)*$/;
+
+/**
+ * Whether the bump moves to a newer version, compared number by number;
+ * undefined unless both versions are plain dotted numbers, like `1.10.2`.
+ */
+export function isUpgrade({ previous, version }: Bump): boolean | undefined {
+  if (!previous || !PLAIN_VERSION.test(previous) || !PLAIN_VERSION.test(version)) return;
+  const from = previous.split(".").map(Number);
+  const to = version.split(".").map(Number);
+  for (let i = 0; i < Math.max(from.length, to.length); i++) {
+    const delta = (to[i] ?? 0) - (from[i] ?? 0);
+    if (delta !== 0) return delta > 0;
+  }
+  return undefined;
+}
+
+/** Whether the PR changes tests. */
+export function touchesTests(files: ListPullRequestFiles): boolean {
+  return files.some((f) => f.filename.startsWith("tests/"));
 }
 
 /** Whether a diff changes nothing but pins; false when GitHub omits a large diff. */
