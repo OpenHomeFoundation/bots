@@ -54,6 +54,7 @@ describe("title", () => {
       makeFile("requirements_all.txt", `-${name}==${from}\n+${name}==${to}`),
     ];
     const TEST_FILE = makeFile("tests/components/iometer/test_sensor.py");
+    const CODE_FILE = component("sensor.py", "+    _attr_has_entity_name = True");
 
     it.each([
       "iometer dependency update to 1.0.3",
@@ -145,15 +146,15 @@ describe("title", () => {
     });
 
     it("only warns next to code", async () => {
-      const section = await bump("Add a sensor to iometer", [component("sensor.py")]);
+      const section = await bump("Add a sensor to iometer", [CODE_FILE]);
       expect(section?.status).toBe("warn");
       expect(section?.message).toContain("`Bump iometer to 1.0.3 and refactor`");
       expect(section?.message).toContain("if the bump is its purpose");
     });
 
     it.each([
-      ["code", [component("sensor.py")]],
-      ["code and tests", [component("sensor.py"), TEST_FILE]],
+      ["code", [CODE_FILE]],
+      ["code and tests", [CODE_FILE, TEST_FILE]],
     ])("wants 'and refactor' next to %s", async (_name, extra) => {
       expect(await bump("Bump iometer to 1.0.3", extra)).toMatchObject({ status: "warn" });
       expect(await bump("Bump iometer to 1.0.3 and adjust tests", extra)).toMatchObject({
@@ -171,7 +172,7 @@ describe("title", () => {
     });
 
     it("warns next to code without the Dependency upgrade box", async () => {
-      const files = [...BUMP_FILES, component("sensor.py")];
+      const files = [...BUMP_FILES, CODE_FILE];
       const section = await run({ title: "Add a sensor to iometer", files });
       expect(section?.status).toBe("warn");
       expect(section?.message).toContain("move the bump to a separate PR");
