@@ -3,29 +3,20 @@ import type { ListPullRequestFiles } from "../../../engine/model/pull-request.js
 /** Lists the integrations without a quality scale, so a first tier changes it. */
 const HASSFEST_LIST = "script/hassfest/quality_scale.py";
 
-/** Generated from the manifests' code owners. */
-const CODEOWNERS = "CODEOWNERS";
-
 const MANIFEST = /^homeassistant\/components\/([^/]+)\/manifest\.json$/;
 
 /** A top-level manifest key, indented by two spaces. */
 const TOP_LEVEL_KEY = /^ {2}"(\w+)":/;
 
-/** A manifest change that belongs in a PR of its own. */
-export type StandaloneKind = "tier" | "codeowners";
-
-/** A PR's change to a standalone setting in an existing integration's manifest. */
-export interface ManifestChange {
+/** A PR's change to the quality scale tier in an existing integration's manifest. */
+export interface TierChange {
   domain: string;
-  /** What the PR changes; more than one means it needs splitting. */
-  kinds: StandaloneKind[];
-  tier?: string;
+  tier: string;
   /** The tier it replaces; absent for a first tier. */
   previous?: string;
   /**
    * Whether the PR changes nothing else: no other manifest setting and no
-   * other file, apart from the hassfest list for a first tier and the
-   * generated `CODEOWNERS` for code owners.
+   * other file, apart from the hassfest list for a first tier.
    */
   standalone: boolean;
 }
@@ -71,31 +62,23 @@ export function changedKeys(patch: string): {
 }
 
 /**
- * The quality scale tier or code owners the PR changes in an existing
- * integration's manifest, if any. A new integration's manifest is not a change.
+ * The quality scale tier the PR sets in an existing integration's manifest,
+ * if any. A new integration's manifest is not a change.
  */
-export function manifestChange(files: ListPullRequestFiles): ManifestChange | undefined {
+export function tierChange(files: ListPullRequestFiles): TierChange | undefined {
   const manifests = files.flatMap((file) => {
     const match = MANIFEST.exec(file.filename);
     if (!match || file.status !== "modified") return [];
     return [{ file, domain: match[1], ...changedKeys(file.patch ?? "") }];
   });
-  const kindsOf = (m: (typeof manifests)[0]): StandaloneKind[] => [
-    ...(m.tier && m.keys.has("quality_scale") ? (["tier"] as const) : []),
-    ...(m.keys.has("codeowners") ? (["codeowners"] as const) : []),
-  ];
-  const first = manifests.find((m) => kindsOf(m).length > 0);
-  if (!first) return undefined;
+  const first = manifests.find((m) => m.tier && m.keys.has("quality_scale"));
+  if (!first?.tier) return undefined;
 
-  const kinds = kindsOf(first);
   const companion = (filename: string) =>
-    kinds[0] === "tier"
-      ? filename === HASSFEST_LIST && first.previous === undefined
-      : filename === CODEOWNERS;
+    filename === HASSFEST_LIST && first.previous === undefined;
   const standalone =
     manifests.length === 1 &&
-    kinds.length === 1 &&
     first.keys.size === 1 &&
     files.every((f) => f === first.file || companion(f.filename));
-  return { domain: first.domain, kinds, tier: first.tier, previous: first.previous, standalone };
+  return { domain: first.domain, tier: first.tier, previous: first.previous, standalone };
 }

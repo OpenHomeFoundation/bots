@@ -64,18 +64,14 @@ describe("title", () => {
     });
 
     it.each([
-      ["Update quality scale rules in", [component("quality_scale.yaml")]],
+      ["a changed tier", [component("manifest.json", TIER_PATCH)]],
+      ["a first tier", [component("manifest.json", FIRST_TIER_PATCH)]],
       [
-        "Add quality scale file to",
-        [component("quality_scale.yaml", "", "added"), makeFile(HASSFEST_LIST)],
-      ],
-      ["Set quality scale to gold in", [component("manifest.json", TIER_PATCH)]],
-      ["Set quality scale to gold in", [component("manifest.json", FIRST_TIER_PATCH)]],
-      [
-        "Set quality scale to gold in",
+        "a first tier with the hassfest list",
         [component("manifest.json", FIRST_TIER_PATCH), makeFile(HASSFEST_LIST)],
       ],
-    ])("wants %s <integration>", async (text, files) => {
+    ])("wants Set quality scale to <tier> in <integration> for %s", async (_name, files) => {
+      const text = "Set quality scale to gold in";
       const expected = `${text} IOmeter (local)`;
       expect(await run({ title: expected, files })).toMatchObject({ status: "pass" });
 
@@ -96,28 +92,21 @@ describe("title", () => {
 
     it("accepts any name when the manifest can't be read", async () => {
       fetchMock.mockResolvedValue({ ok: false, status: 404 });
-      const files = [component("quality_scale.yaml")];
-      expect(await run({ title: "Update quality scale rules in Foo", files })).toMatchObject({
+      const files = [component("manifest.json", TIER_PATCH)];
+      expect(await run({ title: "Set quality scale to gold in Foo", files })).toMatchObject({
         status: "pass",
       });
     });
 
     it.each([
-      ["code", [component("quality_scale.yaml"), component("sensor.py")]],
-      ["tests", [component("quality_scale.yaml"), makeFile("tests/components/iometer/a.py")]],
-      [
-        "another integration",
-        [
-          component("quality_scale.yaml"),
-          makeFile("homeassistant/components/other/quality_scale.yaml"),
-        ],
-      ],
+      ["rule changes", [component("quality_scale.yaml")]],
+      ["a new rules file", [component("quality_scale.yaml", "", "added"), makeFile(HASSFEST_LIST)]],
       [
         "a manifest without a tier change",
         [component("manifest.json", '-  "name": "A"\n+  "name": "B"')],
       ],
       ["a new manifest", [component("manifest.json", TIER_PATCH, "added")]],
-    ])("leaves rules changed with %s alone", async (_name, files) => {
+    ])("has no expected title for %s", async (_name, files) => {
       expect(await run({ title: "Add diagnostics", files })).toMatchObject({ status: "pass" });
     });
   });
