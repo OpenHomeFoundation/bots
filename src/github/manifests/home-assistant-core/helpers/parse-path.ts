@@ -32,6 +32,11 @@ const FILE_TYPES = [
 /** Root folders holding the repo's own tooling rather than Home Assistant code. */
 const TOOLING_ROOTS = new Set(["mypy_plugins", "packages", "script"]);
 
+/** Dot-folders (`.github`, `.claude`, ...) only ever hold CI and editor or agent config. */
+function isToolingRoot(folder: string): boolean {
+  return folder.startsWith(".") || TOOLING_ROOTS.has(folder);
+}
+
 export type FileType = (typeof FILE_TYPES)[number] | null;
 
 const FILE_TYPE_SET: Set<string> = new Set(FILE_TYPES);
@@ -56,7 +61,7 @@ export class ParsedPath {
     const parts = file.filename.split("/");
     const rootFolder = parts.length > 1 ? parts.shift() : undefined;
 
-    if (rootFolder && TOOLING_ROOTS.has(rootFolder)) {
+    if (rootFolder && isToolingRoot(rootFolder)) {
       // Generated code stays untyped, like homeassistant/generated/.
       if (parts.includes("generated")) return;
       this.type = parts[1] === "tests" ? "test" : "tooling";

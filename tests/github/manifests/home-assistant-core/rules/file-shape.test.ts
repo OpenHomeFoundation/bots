@@ -216,6 +216,7 @@ describe("file-shape", () => {
       "packages/pylint-home-assistant/pylint_home_assistant/checkers/foo.py",
       "mypy_plugins/enum_identity_compare.py",
       "script/hassfest/manifest.py",
+      ".github/workflows/issue-triage.lock.yml",
     ])("counts tooling file %s towards small-pr threshold", async (filename) => {
       const context = createMockContext({ eventType: EventType.PULL_REQUEST_OPENED });
       mockPRFiles(context, [

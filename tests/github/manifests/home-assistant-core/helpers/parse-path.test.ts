@@ -132,6 +132,8 @@ describe("ParsedPath", () => {
       "packages/pylint-home-assistant/pylint_home_assistant/checkers/foo.py",
       "mypy_plugins/enum_identity_compare.py",
       "script/hassfest/manifest.py",
+      ".github/workflows/ci.yaml",
+      ".claude/skills/integrations/SKILL.md",
     ])("detects tooling source file %s", (filename) => {
       const p = makeParsed(filename);
       expect(p.type).toBe("tooling");
