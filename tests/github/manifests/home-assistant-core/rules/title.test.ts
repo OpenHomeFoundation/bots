@@ -87,35 +87,11 @@ describe("title", () => {
     });
 
     it.each([
-      [
-        "other manifest changes",
-        [
-          component(
-            "manifest.json",
-            `${TIER_PATCH}\n-  "codeowners": ["@a"],\n+  "codeowners": ["@a", "@b"],`,
-          ),
-        ],
-      ],
       ["rule changes", [component("manifest.json", TIER_PATCH), component("quality_scale.yaml")]],
-      [
-        "a new rules file",
-        [component("manifest.json", TIER_PATCH), component("quality_scale.yaml", "", "added")],
-      ],
-      [
-        "a first tier and a new rules file",
-        [
-          component("manifest.json", FIRST_TIER_PATCH),
-          component("quality_scale.yaml", "", "added"),
-          makeFile(HASSFEST_LIST),
-        ],
-      ],
       ["the hassfest list", [component("manifest.json", TIER_PATCH), makeFile(HASSFEST_LIST)]],
-    ])("fails a tier change with %s", async (_name, files) => {
-      const section = await run({ title: "Set quality scale to gold in IOmeter (local)", files });
-      expect(section?.status).toBe("fail");
-      expect(section?.message).toBe(
-        "Change only the quality scale tier in this PR, and move the other changes to a separate PR.",
-      );
+      ["code", [component("manifest.json", TIER_PATCH), component("sensor.py")]],
+    ])("has no expected title for a tier change with %s", async (_name, files) => {
+      expect(await run({ title: "Add diagnostics", files })).toMatchObject({ status: "pass" });
     });
 
     it("accepts any name when the manifest can't be read", async () => {

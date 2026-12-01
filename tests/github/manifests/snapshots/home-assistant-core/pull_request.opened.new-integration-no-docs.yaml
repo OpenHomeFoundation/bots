@@ -11,6 +11,10 @@ statuses:
     title: Config flow tests
     status: pass
     message: New config flows come with config flow tests.
+  - id: quality-scale-tier
+    title: Quality scale
+    status: skip
+    message: No quality scale tier change.
   - id: forbidden-files
     title: Forbidden files
     status: pass

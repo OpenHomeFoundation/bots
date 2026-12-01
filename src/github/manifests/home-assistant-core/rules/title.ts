@@ -49,9 +49,6 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome> {
   if (/^revert\b/i.test(title)) return { status: "skip", message: "Not checked on reverts." };
 
   const qualityScale = await qualityScaleTitle(await pr.files());
-  if (qualityScale && "problem" in qualityScale) {
-    return { status: "fail", message: qualityScale.problem };
-  }
   if (qualityScale && !qualityScale.matches(title)) {
     return { status: "fail", message: `Rename this PR to \`${qualityScale.suggestion}\`.` };
   }

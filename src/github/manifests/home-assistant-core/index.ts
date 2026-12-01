@@ -39,6 +39,7 @@ import { newIntegrationValidation } from "./rules/new-integration-validation.js"
 import { newPlatformValidation } from "./rules/new-platform-validation.js";
 import { platinumApproval } from "./rules/platinum-approval.js";
 import { qualityScale } from "./rules/quality-scale.js";
+import { qualityScaleTier } from "./rules/quality-scale-tier.js";
 import { title } from "./rules/title.js";
 
 const componentCodeowners = (domain: string) => `homeassistant/components/${domain}/*`;
@@ -66,6 +67,7 @@ export const homeAssistantCore: RepoManifest = {
     newIntegrationValidation,
     newPlatformValidation,
     configFlowTests,
+    qualityScaleTier,
     forbiddenFiles({ base: "dev", files: coreForbiddenFiles }),
     integrationTransport,
     mentionCodeOwners({ pathPattern: componentCodeowners, domains }),
