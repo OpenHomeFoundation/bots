@@ -70,10 +70,6 @@ describe("title", () => {
       ["Set quality scale to gold in", [component("manifest.json", TIER_PATCH)]],
       [
         "Set quality scale to gold in",
-        [component("manifest.json", TIER_PATCH), component("quality_scale.yaml")],
-      ],
-      [
-        "Set quality scale to gold in",
         [component("manifest.json", TIER_PATCH), makeFile(HASSFEST_LIST)],
       ],
     ])("wants %s <integration>", async (text, files) => {
@@ -87,14 +83,27 @@ describe("title", () => {
       }
     });
 
-    it("fails other manifest changes next to the tier", async () => {
-      const patch = `${TIER_PATCH}\n-  "codeowners": ["@a"],\n+  "codeowners": ["@a", "@b"],`;
-      const section = await run({
-        title: "Set quality scale to gold in IOmeter (local)",
-        files: [component("manifest.json", patch)],
-      });
+    it.each([
+      [
+        "other manifest changes",
+        [
+          component(
+            "manifest.json",
+            `${TIER_PATCH}\n-  "codeowners": ["@a"],\n+  "codeowners": ["@a", "@b"],`,
+          ),
+        ],
+      ],
+      ["rule changes", [component("manifest.json", TIER_PATCH), component("quality_scale.yaml")]],
+      [
+        "a new rules file",
+        [component("manifest.json", TIER_PATCH), component("quality_scale.yaml", "", "added")],
+      ],
+    ])("fails a tier change with %s", async (_name, files) => {
+      const section = await run({ title: "Set quality scale to gold in IOmeter (local)", files });
       expect(section?.status).toBe("fail");
-      expect(section?.message).toContain("separate PR");
+      expect(section?.message).toBe(
+        "Change only the quality scale tier in this PR, and move the other changes to a separate PR.",
+      );
     });
 
     it("accepts any name when the manifest can't be read", async () => {

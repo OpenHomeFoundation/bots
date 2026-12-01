@@ -42,7 +42,7 @@ async function namedTitle(text: string, domain: string): Promise<QualityScaleTit
 
 /**
  * For a PR that changes nothing but one integration's quality scale: its
- * tier in `manifest.json`, its `quality_scale.yaml`, or both.
+ * tier in `manifest.json`, or its `quality_scale.yaml`, but not both.
  */
 export async function qualityScaleTitle(
   files: ListPullRequestFiles,
@@ -65,14 +65,14 @@ export async function qualityScaleTitle(
     if (manifest.status !== "modified") return;
     const { tier, other } = manifestChange(manifest.patch ?? "");
     if (!tier) return;
-    if (other) {
+    // A tier change stands alone: rules and other settings go in separate PRs.
+    if (other || rules) {
       return {
         problem:
-          "Change only the quality scale tier in `manifest.json`, " +
+          "Change only the quality scale tier in this PR, " +
           "and move the other changes to a separate PR.",
       };
     }
-    // Rules changed along with the tier are there to reach it.
     return namedTitle(`Set quality scale to ${tier} in`, domain);
   }
   if (rules?.status === "added") return namedTitle("Add quality scale file to", domain);
