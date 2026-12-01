@@ -11,8 +11,8 @@ statuses:
     title: Config flow tests
     status: skip
     message: Not checked on release PRs.
-  - id: quality-scale-tier
-    title: Quality scale
+  - id: manifest-change
+    title: Manifest
     status: skip
     message: Not checked on release PRs.
   - id: forbidden-files
