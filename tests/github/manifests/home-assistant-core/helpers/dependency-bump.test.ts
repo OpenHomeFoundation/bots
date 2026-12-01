@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { ListPullRequestFiles } from "../../../../../src/github/engine/model/pull-request.js";
-import { singleBump } from "../../../../../src/github/manifests/home-assistant-core/helpers/dependency-bump.js";
+import {
+  singleBump,
+  touchesCode,
+} from "../../../../../src/github/manifests/home-assistant-core/helpers/dependency-bump.js";
 
 function bumpOf(...patches: string[]) {
   return singleBump(
@@ -27,5 +30,48 @@ describe("singleBump", () => {
   it("only reads requirement files", () => {
     const files = [{ filename: "README.md", patch: "-foo==1\n+foo==2" }] as ListPullRequestFiles;
     expect(singleBump(files)).toBeUndefined();
+  });
+});
+
+describe("touchesCode", () => {
+  const touches = (filename: string, patch?: string) =>
+    touchesCode([{ filename, patch }] as ListPullRequestFiles);
+
+  it.each([
+    ["requirements_all.txt", "-foo==1\n+foo==2"],
+    ["homeassistant/package_constraints.txt", "-foo==1\n+foo==2"],
+    ["tests/components/foo/test_init.py", "+assert True"],
+    ["homeassistant/components/foo/manifest.json", '-    "foo==1"\n+    "foo==2"'],
+    [
+      "homeassistant/components/foo/manifest.json",
+      '-  "requirements": ["foo==1", "bar==3"]\n+  "requirements": ["foo==2", "bar==3"]',
+    ],
+    ["pyproject.toml", '-  "foo==1",\n+  "foo==2",'],
+    [
+      "packages/pytest-homeassistant/pyproject.toml",
+      '-infrared = ["foo==1"]\n+infrared = ["foo==2"]',
+    ],
+  ])("accepts pins in %s", (filename, patch) => {
+    expect(touches(filename, patch)).toBe(false);
+  });
+
+  it.each([
+    ["homeassistant/components/foo/sensor.py", "+x = 1"],
+    [
+      "homeassistant/components/foo/manifest.json",
+      '-  "codeowners": ["@a"],\n+  "codeowners": ["@a", "@b"],',
+    ],
+    [
+      "homeassistant/components/foo/manifest.json",
+      '-  "quality_scale": "bronze",\n+  "quality_scale": "silver",',
+    ],
+    [
+      "homeassistant/components/foo/manifest.json",
+      '-  "loggers": ["foo"],\n+  "loggers": ["foo", "bar"],',
+    ],
+    ["pyproject.toml", '-  "ignore:deprecated:DeprecationWarning:foo",'],
+    ["homeassistant/components/foo/manifest.json", undefined],
+  ])("rejects other changes in %s", (filename, patch) => {
+    expect(touches(filename, patch)).toBe(true);
   });
 });

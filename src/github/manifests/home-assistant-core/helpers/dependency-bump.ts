@@ -14,12 +14,14 @@ const REQUIREMENT_FILES = new Set([
 ]);
 
 /** Files a bump touches without changing any code. */
-const BUMP_FILES = new Set([
-  ...REQUIREMENT_FILES,
-  "manifest.json",
-  "package_constraints.txt",
-  "pyproject.toml",
-]);
+const BUMP_FILES = new Set([...REQUIREMENT_FILES, "package_constraints.txt"]);
+
+/** Files that list pins among other settings, such as code owners or the quality scale tier. */
+const PIN_LISTS = new Set(["manifest.json", "pyproject.toml"]);
+
+/** A changed line of such a list: `"pkg==1.0",`, `"requirements": ["pkg==1.0"]` or `extra = ["pkg==1.0"]`. */
+const LISTED_PINS =
+  /^[+-]\s*(?:"requirements":\s*\[|[\w-]+\s*=\s*\[)?\s*(?:"[^"]*==[^"]*",?\s*)+(?:\],?)?\s*$/;
 
 const PIN = /^([+-])([A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[^\]]*\])?==([^\s;#]+)\s*$/;
 
@@ -69,9 +71,20 @@ export function singleBump(files: ListPullRequestFiles): Bump | undefined {
   return bump;
 }
 
-/** Whether the PR changes more than metadata and tests. */
+/** Whether a diff changes nothing but pins; false when GitHub omits a large diff. */
+function onlyPins(patch: string | undefined): boolean {
+  if (patch === undefined) return false;
+  return patch
+    .split("\n")
+    .filter((line) => /^[+-]/.test(line))
+    .every((line) => LISTED_PINS.test(line));
+}
+
+/** Whether the PR changes more than pins and tests. */
 export function touchesCode(files: ListPullRequestFiles): boolean {
-  return files.some(
-    (f) => !f.filename.startsWith("tests/") && !BUMP_FILES.has(basename(f.filename)),
-  );
+  return files.some((f) => {
+    if (f.filename.startsWith("tests/")) return false;
+    const name = basename(f.filename);
+    return PIN_LISTS.has(name) ? !onlyPins(f.patch) : !BUMP_FILES.has(name);
+  });
 }
