@@ -58,14 +58,13 @@ interface Expectation {
 }
 
 /**
- * The titles accepted for a bump: the package as pinned, the new version,
- * `and adjust tests` when tests change. The verb follows the direction of the
- * bump; either is accepted when the versions can't be compared.
+ * The titles accepted for a bump: the package as pinned, the new version, and
+ * the suffix. The verb follows the direction of the bump; either is accepted
+ * when the versions can't be compared.
  */
-function bumpTitles(bump: Bump, tests: boolean): string[] {
+function bumpTitles(bump: Bump, suffix: string): string[] {
   const { name, version } = bump;
   const upgrade = isUpgrade(bump);
-  const suffix = tests ? " and adjust tests" : "";
   const titles: string[] = [];
   if (upgrade !== false) titles.push(`Bump ${name} to ${version}${suffix}`);
   if (upgrade !== true) titles.push(`Downgrade ${name} to ${version}${suffix}`);
@@ -79,7 +78,8 @@ function bumpTitle(files: ListPullRequestFiles, ticked: boolean): Expectation | 
   // it is only flagged when the author says it is a bump, and only as a warning.
   const uncertain = touchesCode(files, bump);
   if (uncertain && !ticked) return;
-  const titles = bumpTitles(bump, touchesTests(files));
+  const suffix = uncertain ? " and refactor" : touchesTests(files) ? " and adjust tests" : "";
+  const titles = bumpTitles(bump, suffix);
   return {
     matches: (title) => titles.includes(title),
     suggestion: titles[0],

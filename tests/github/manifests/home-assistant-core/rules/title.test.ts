@@ -147,7 +147,21 @@ describe("title", () => {
     it("only warns next to code", async () => {
       const section = await bump("Add a sensor to iometer", [component("sensor.py")]);
       expect(section?.status).toBe("warn");
+      expect(section?.message).toContain("`Bump iometer to 1.0.3 and refactor`");
       expect(section?.message).toContain("if the bump is its purpose");
+    });
+
+    it.each([
+      ["code", [component("sensor.py")]],
+      ["code and tests", [component("sensor.py"), TEST_FILE]],
+    ])("wants 'and refactor' next to %s", async (_name, extra) => {
+      expect(await bump("Bump iometer to 1.0.3", extra)).toMatchObject({ status: "warn" });
+      expect(await bump("Bump iometer to 1.0.3 and adjust tests", extra)).toMatchObject({
+        status: "warn",
+      });
+      expect(await bump("Bump iometer to 1.0.3 and refactor", extra)).toMatchObject({
+        status: "pass",
+      });
     });
 
     it("doesn't need the Dependency upgrade box without code changes", async () => {
