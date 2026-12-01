@@ -57,9 +57,6 @@ interface Expectation {
   uncertain?: boolean;
 }
 
-/** Frontend releases are titled `Update frontend to …`. */
-const FRONTEND = "home-assistant-frontend";
-
 /**
  * The titles accepted for a bump: the package as pinned, the new version,
  * `and adjust tests` when tests change. The verb follows the direction of the
@@ -70,10 +67,7 @@ function bumpTitles(bump: Bump, tests: boolean): string[] {
   const upgrade = isUpgrade(bump);
   const suffix = tests ? " and adjust tests" : "";
   const titles: string[] = [];
-  if (upgrade !== false) {
-    if (name === FRONTEND) titles.push(`Update frontend to ${version}${suffix}`);
-    titles.push(`Bump ${name} to ${version}${suffix}`);
-  }
+  if (upgrade !== false) titles.push(`Bump ${name} to ${version}${suffix}`);
   if (upgrade !== true) titles.push(`Downgrade ${name} to ${version}${suffix}`);
   return titles;
 }
@@ -83,7 +77,7 @@ function bumpTitle(files: ListPullRequestFiles, ticked: boolean): Expectation | 
   if (!bump) return;
   // A bump next to code is often a feature or fix that happens to need it, so
   // it is only flagged when the author says it is a bump, and only as a warning.
-  const uncertain = touchesCode(files);
+  const uncertain = touchesCode(files, bump);
   if (uncertain && !ticked) return;
   const titles = bumpTitles(bump, touchesTests(files));
   return {

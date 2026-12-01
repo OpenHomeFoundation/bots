@@ -119,10 +119,22 @@ describe("title", () => {
       expect(section?.message).toContain("72 characters");
     });
 
+    it("treats a generated version file as part of the bump", async () => {
+      const files = [
+        ...pinMove("home-assistant-frontend", "20261028.6", "20261028.8"),
+        makeFile(
+          "packages/pylint-home-assistant/pylint_home_assistant/generated/mdi_icons.py",
+          '-FRONTEND_VERSION: Final[str] = "20261028.6"\n+FRONTEND_VERSION: Final[str] = "20261028.8"',
+        ),
+      ];
+      const section = await run({ title: "Update frontend to 20261028.8", files });
+      expect(section?.status).toBe("fail");
+      expect(section?.message).toContain("`Bump home-assistant-frontend to 20261028.8`");
+    });
+
     it.each([
-      ["home-assistant-frontend", "Update frontend to 2", "pass"],
       ["home-assistant-frontend", "Bump home-assistant-frontend to 2", "pass"],
-      ["home-assistant-frontend", "Update home-assistant-frontend to 2", "fail"],
+      ["home-assistant-frontend", "Update frontend to 2", "fail"],
       ["home-assistant-intents", "Bump home-assistant-intents to 2", "pass"],
       ["home-assistant-intents", "Bump intents to 2", "fail"],
       ["py_foo.bar", "Bump py_foo.bar to 2", "pass"],

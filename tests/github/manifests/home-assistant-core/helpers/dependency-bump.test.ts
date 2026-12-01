@@ -36,8 +36,9 @@ describe("singleBump", () => {
 });
 
 describe("touchesCode", () => {
+  const BUMP = { name: "foo", version: "1.2.3", previous: "1.2.2" };
   const touches = (filename: string, patch?: string) =>
-    touchesCode([{ filename, patch }] as ListPullRequestFiles);
+    touchesCode([{ filename, patch }] as ListPullRequestFiles, BUMP);
 
   it.each([
     ["requirements_all.txt", "-foo==1\n+foo==2"],
@@ -53,7 +54,16 @@ describe("touchesCode", () => {
       "packages/pytest-homeassistant/pyproject.toml",
       '-infrared = ["foo==1"]\n+infrared = ["foo==2"]',
     ],
-  ])("accepts pins in %s", (filename, patch) => {
+    [
+      "packages/pylint-home-assistant/pylint_home_assistant/generated/mdi_icons.py",
+      '-FRONTEND_VERSION: Final[str] = "1.2.2"\n+FRONTEND_VERSION: Final[str] = "1.2.3"',
+    ],
+    [
+      "homeassistant/scripts/check_config.py",
+      '-REQUIREMENTS = ("foo==1.2.2",)\n+REQUIREMENTS = ("foo==1.2.3",)',
+    ],
+    ["script/gen_requirements_all.py", "-foo==1.2.2\n+foo==1.2.3"],
+  ])("accepts pins and versions in %s", (filename, patch) => {
     expect(touches(filename, patch)).toBe(false);
   });
 
@@ -72,6 +82,7 @@ describe("touchesCode", () => {
       '-  "loggers": ["foo"],\n+  "loggers": ["foo", "bar"],',
     ],
     ["pyproject.toml", '-  "ignore:deprecated:DeprecationWarning:foo",'],
+    ["homeassistant/components/foo/const.py", '+VERSION = "1.2.30"'],
     ["homeassistant/components/foo/manifest.json", undefined],
   ])("rejects other changes in %s", (filename, patch) => {
     expect(touches(filename, patch)).toBe(true);
