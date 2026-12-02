@@ -132,7 +132,9 @@ describe("new-integration-validation", () => {
     ]);
 
     const result = await runRule(newIntegrationValidation, context);
-    expect(result?.section?.status).toBe("pass");
+    // Fails only for touching knx at all, not for adding two integrations.
+    expect(result?.section?.message).not.toContain("single new integration");
+    expect(result?.section?.message).toContain("Revert the changes to");
   });
 
   it("ignores platforms and diagnostics of existing integrations the PR touches", async () => {
