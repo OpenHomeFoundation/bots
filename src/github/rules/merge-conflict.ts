@@ -21,6 +21,10 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | 
   // Report "pass" so the stale fail is cleared; a genuine conflict re-fails on
   // the next event once GitHub has settled the state.
   if (mergeableState === "unknown") {
+    // A push's own dispatch already cleared a stale fail, so on demand an
+    // unknown state says nothing new: keep the row and the label until a read
+    // is settled.
+    if (ctx.event.type === EventType.ON_DEMAND) return undefined;
     return {
       status: "pass",
       message: "Merge status is being recalculated by GitHub.",

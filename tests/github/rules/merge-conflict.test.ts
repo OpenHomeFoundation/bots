@@ -52,6 +52,15 @@ describe("merge-conflict", () => {
     expect(result?.effects).toEqual([{ type: "removeLabels", labels: ["merge-conflict"] }]);
   });
 
+  it("keeps the row and the label on demand while mergeable_state is unknown", async () => {
+    const github = createFakeGitHub();
+    github.pulls.get.mockResolvedValue({ data: { mergeable_state: "unknown" } });
+
+    const context = createMockContext({ eventType: EventType.ON_DEMAND, github });
+
+    expect(await runRule(mergeConflict, context)).toBeUndefined();
+  });
+
   it("listens to opened/reopened/synchronize", () => {
     const keys = Object.keys(mergeConflict.events);
     expect(keys).toContain(EventType.PULL_REQUEST_OPENED);
