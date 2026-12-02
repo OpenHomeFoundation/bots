@@ -4,7 +4,7 @@ import { EventType } from "../../../engine/event.js";
 import type { RuleContext } from "../../../engine/model/rule-context.js";
 import { on } from "../../../engine/rule.js";
 import type { Rule, RuleOutput } from "../../../engine/types.js";
-import { devComponentFile } from "../../../helpers/dev-file.js";
+import { devComponentFile } from "../../../helpers/branch-file.js";
 import { INTEGRATION_LABEL_PREFIX } from "../../../helpers/integration-domains.js";
 
 type HandledEvent = EventType.ISSUES_OPENED | EventType.ISSUES_LABELED | EventType.ISSUES_ON_DEMAND;
@@ -17,10 +17,10 @@ const MAX_LENGTH = 2000;
  * mentions that notify, no HTML comment that hides the rest or poses as the
  * dashboard's state. Undefined when empty or too long.
  */
-const fetchIssueContext = devComponentFile("issue_context.md", async (res, domain) => {
+const fetchIssueContext = devComponentFile("issue_context.md", async (res, path) => {
   const text = (await res.text()).trim();
   if (text.length > MAX_LENGTH) {
-    log.warn("issueContext: file too long, ignored", { domain, length: text.length });
+    log.warn("issueContext: file too long, ignored", { path, length: text.length });
     return;
   }
   return text ? defuseHtmlComments(neutraliseMentions(text)) : undefined;

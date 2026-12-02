@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { log } from "../../log.js";
-import { devComponentFile } from "./dev-file.js";
+import { devComponentFile } from "./branch-file.js";
 
 export enum QualityScale {
   NO_SCORE = "No score",
@@ -48,6 +48,6 @@ export function parseIntegrationManifest(
  * The manifest as shipped on core's dev branch, or undefined if there is none
  * there. Cached across deliveries; concurrent readers share one fetch.
  */
-export const fetchIntegrationManifest = devComponentFile("manifest.json", async (res, domain) =>
-  parseIntegrationManifest(await res.json(), `dev:${domain}`),
+export const fetchIntegrationManifest = devComponentFile("manifest.json", async (res, path) =>
+  parseIntegrationManifest(await res.json(), `dev:${path}`),
 );

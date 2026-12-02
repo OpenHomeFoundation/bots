@@ -26,11 +26,15 @@ describe("fetchIntegrationManifest", () => {
   });
 
   it("parses the manifest off dev", async () => {
-    mockFetch({ hue: HUE });
+    const fetch = mockFetch({ hue: HUE });
     expect(await fetchIntegrationManifest("hue")).toMatchObject({
       domain: "hue",
       quality_scale: "platinum",
     });
+    expect(fetch).toHaveBeenCalledWith(
+      "https://raw.githubusercontent.com/home-assistant/core/dev/homeassistant/components/hue/manifest.json",
+      expect.anything(),
+    );
   });
 
   it("never fetches for anything that is not a domain", async () => {

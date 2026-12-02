@@ -1,12 +1,12 @@
 import { afterEach, beforeEach } from "vitest";
-import { resetDevComponentFiles } from "../src/github/helpers/dev-file.js";
+import { resetCachedBranchFiles } from "../src/github/helpers/branch-file.js";
 import { resetItemLocks } from "../src/github/item-lock.js";
 // Importing the guard silences src/log.js for the whole run (see the module).
 import { verifyLogGuard } from "./helpers/log-guard.js";
 
-// The dev file caches span deliveries in production; each test case must see
+// The branch file caches span deliveries in production; each test case must see
 // the files it serves, not the previous case's.
-beforeEach(resetDevComponentFiles);
+beforeEach(resetCachedBranchFiles);
 
 // Lock queues span deliveries in production; a case must not wait on another's.
 beforeEach(resetItemLocks);
