@@ -14,6 +14,7 @@ function page(prs: Listed[], endCursor: string | null = null) {
         pageInfo: { hasNextPage: endCursor !== null, endCursor },
         nodes: prs.map(([number, mergeable, ...labels]) => ({
           number,
+          locked: false,
           mergeable,
           labels: { nodes: labels.map((name) => ({ name })) },
         })),
@@ -48,6 +49,29 @@ describe("merge-conflict sweep", () => {
     );
 
     expect(await stale()).toEqual([2, 4]);
+  });
+
+  it("leaves out a locked pull request, which an evaluation would skip", async () => {
+    const listing = page([
+      [1, "CONFLICTING"],
+      [2, "CONFLICTING"],
+    ]);
+    listing.repository.pullRequests.nodes[0].locked = true;
+    const { stale } = setup(listing);
+
+    expect(await stale()).toEqual([2]);
+  });
+
+  it("leaves out a pull request the stale bot is about to close", async () => {
+    const { stale } = setup(
+      page([
+        [1, "CONFLICTING", "stale"],
+        [2, "MERGEABLE", "stale", "merge-conflict"],
+        [3, "CONFLICTING"],
+      ]),
+    );
+
+    expect(await stale()).toEqual([3]);
   });
 
   it("reads every page of the listing", async () => {

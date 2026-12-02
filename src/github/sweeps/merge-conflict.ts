@@ -4,17 +4,21 @@ import type { StaleItem, Sweep, SweepContext } from "./types.js";
 /** How long GitHub gets to compute the states the first listing asked for. */
 const SETTLE_MS = 60 * 1000;
 
+/** Set by the stale bot (actions/stale) on a pull request it is about to close. */
+const STALE_LABEL = "stale";
+
 const LIST_QUERY = `query($owner: String!, $repo: String!, $cursor: String) {
   repository(owner: $owner, name: $repo) {
     pullRequests(states: OPEN, first: 100, after: $cursor) {
       pageInfo { hasNextPage endCursor }
-      nodes { number mergeable labels(first: 100) { nodes { name } } }
+      nodes { number locked mergeable labels(first: 100) { nodes { name } } }
     }
   }
 }`;
 
 interface ListedPullRequest {
   number: number;
+  locked: boolean;
   mergeable: "MERGEABLE" | "CONFLICTING" | "UNKNOWN";
   labels: { nodes: ({ name: string } | null)[] };
 }
@@ -58,8 +62,12 @@ async function stale(context: SweepContext): Promise<StaleItem[]> {
     .filter((pr) => {
       // Still unknown: left for the next run.
       if (pr.mergeable === "UNKNOWN") return false;
-      const labeled = pr.labels.nodes.some((label) => label?.name === MERGE_CONFLICT_LABEL);
-      return (pr.mergeable === "CONFLICTING") !== labeled;
+      // Dispatch skips a locked pull request, so evaluating it changes nothing.
+      if (pr.locked) return false;
+      const labels = pr.labels.nodes.map((label) => label?.name);
+      // The bot's write would count as activity and cancel the pending close.
+      if (labels.includes(STALE_LABEL)) return false;
+      return (pr.mergeable === "CONFLICTING") !== labels.includes(MERGE_CONFLICT_LABEL);
     })
     .map((pr) => ({ kind: "pull_request", number: pr.number }));
 }
