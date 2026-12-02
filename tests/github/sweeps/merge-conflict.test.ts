@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mergeConflict } from "../../../src/github/rules/merge-conflict.js";
+import { SweepService } from "../../../src/github/sweep.service.js";
 import { mergeConflictSweep } from "../../../src/github/sweeps/merge-conflict.js";
+import { createFakeGitHub, testEnv } from "../helpers/mock-context.js";
 
 type Mergeable = "MERGEABLE" | "CONFLICTING" | "UNKNOWN";
 type Listed = [number: number, mergeable: Mergeable, ...labels: string[]];
@@ -117,6 +119,82 @@ describe("merge-conflict sweep", () => {
       // #2 is still unknown: left for the next run.
       expect(await result).toEqual([1]);
       expect(graphql).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe("through the sweep service", () => {
+    function setupService(listed: Listed, pullRequest: Record<string, unknown>) {
+      const [number, , ...labels] = listed;
+      const github = createFakeGitHub({
+        pullRequest: {
+          number,
+          state: "open",
+          draft: false,
+          locked: false,
+          labels: labels.map((name) => ({ name })),
+          head: { sha: "abc123" },
+          user: { login: "testuser", type: "User" },
+          ...pullRequest,
+        },
+      });
+      github.apps.listReposAccessibleToInstallation.mockResolvedValue({
+        data: {
+          total_count: 1,
+          repositories: [
+            {
+              owner: { login: repo.owner },
+              name: repo.name,
+              full_name: repo.fullName,
+              archived: false,
+              disabled: false,
+            },
+          ],
+        },
+      });
+      github.graphql.mockResolvedValue(page([listed]));
+      const registry = {
+        repositories: {
+          [repo.fullName]: { rules: [mergeConflict], commands: [], dashboard: true },
+        },
+      };
+      const scheduler = { register: vi.fn() };
+      const service = new SweepService(testEnv, github.octokit, registry, scheduler as never);
+      return { github, service };
+    }
+
+    it("labels a pull request that started conflicting", async () => {
+      const { github, service } = setupService([1, "CONFLICTING"], { mergeable_state: "dirty" });
+
+      await service.run(mergeConflictSweep);
+
+      expect(github.issues.addLabels).toHaveBeenCalledWith(
+        expect.objectContaining({ issue_number: 1, labels: ["merge-conflict"] }),
+      );
+    });
+
+    it("unlabels a pull request whose conflict went away", async () => {
+      const { github, service } = setupService([1, "MERGEABLE", "merge-conflict"], {
+        mergeable_state: "clean",
+      });
+
+      await service.run(mergeConflictSweep);
+
+      expect(github.issues.removeLabel).toHaveBeenCalledWith(
+        expect.objectContaining({ issue_number: 1, name: "merge-conflict" }),
+      );
+    });
+
+    it("writes nothing when the base moved after the listing", async () => {
+      const { github, service } = setupService([1, "MERGEABLE", "merge-conflict"], {
+        mergeable_state: "unknown",
+      });
+
+      await service.run(mergeConflictSweep);
+
+      const writes = github.requests.filter(
+        ({ method, path }) => method !== "GET" && path !== "/graphql",
+      );
+      expect(writes).toEqual([]);
     });
   });
 });
