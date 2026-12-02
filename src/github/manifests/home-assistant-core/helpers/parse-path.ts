@@ -37,6 +37,9 @@ function isToolingRoot(folder: string): boolean {
   return folder.startsWith(".") || TOOLING_ROOTS.has(folder);
 }
 
+/** Lock files written by `gh aw compile` and `gh actions-lock`. */
+const GENERATED_LOCK = /(\.lock(\.yml)?|-lock\.json)$/;
+
 export type FileType = (typeof FILE_TYPES)[number] | null;
 
 const FILE_TYPE_SET: Set<string> = new Set(FILE_TYPES);
@@ -63,7 +66,7 @@ export class ParsedPath {
 
     if (rootFolder && isToolingRoot(rootFolder)) {
       // Generated code stays untyped, like homeassistant/generated/.
-      if (parts.includes("generated")) return;
+      if (parts.includes("generated") || GENERATED_LOCK.test(file.filename)) return;
       this.type = parts[1] === "tests" ? "test" : "tooling";
       return;
     }
