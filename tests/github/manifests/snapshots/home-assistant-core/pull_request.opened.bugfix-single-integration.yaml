@@ -3,10 +3,14 @@ statuses:
     title: New integration validation
     status: skip
     message: Not a new-integration PR.
-  - id: single-new-platform
-    title: Single new platform
+  - id: new-platform-validation
+    title: New platform validation
     status: skip
     message: No new platforms added.
+  - id: config-flow-tests
+    title: Config flow tests
+    status: skip
+    message: No new config flows added.
   - id: forbidden-files
     title: Forbidden files
     status: pass
@@ -35,6 +39,10 @@ statuses:
     title: Type of change
     status: pass
     message: "Type of change: `bugfix`"
+  - id: title
+    title: PR title
+    status: pass
+    message: The title is clear.
 effects:
   - type: addLabels
     labels:
@@ -73,6 +81,9 @@ effects:
       - `update-branch` — Updates the pull request branch with the base branch. *(code owners)*
 
       </details>
+  - type: removeLabels
+    labels:
+      - merge-conflict
   - type: addLabels
     labels:
       - bugfix
