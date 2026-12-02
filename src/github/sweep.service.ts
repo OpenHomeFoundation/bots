@@ -5,7 +5,6 @@ import { ENV, type Env } from "../env.js";
 import { log } from "../log.js";
 import { SchedulerService } from "../scheduler/scheduler.service.js";
 import { evaluateIssue, evaluatePR } from "./engine/evaluate.js";
-import { evaluatedSince } from "./engine/evaluations.js";
 import { type RegistryConfig, resolveRepo } from "./engine/types.js";
 import { withItemLock } from "./item-lock.js";
 import { OCTOKIT } from "./octokit.provider.js";
@@ -20,26 +19,6 @@ import type { StaleItem, Sweep, SweepContext } from "./sweeps/types.js";
  */
 const MAX_EVALUATIONS_PER_RUN = 100;
 
-/** Longest an item that keeps coming back is left alone, in runs. */
-const MAX_WAIT_RUNS = 23;
-
-/** An item a sweep returned again after it was evaluated. */
-interface Attempt {
-  /** Evaluations since the sweep first returned the item. */
-  evaluations: number;
-  /** Runs to sit out before the next one. */
-  wait: number;
-}
-
-/**
- * Back off an item the evaluation does not fix (a locked PR, a label the bot
- * may not set): retried on the next run, then after 2, 4, 8, … runs.
- */
-function afterEvaluation(before: Attempt | undefined): Attempt {
-  const evaluations = (before?.evaluations ?? 0) + 1;
-  return { evaluations, wait: Math.min(2 ** (evaluations - 1) - 1, MAX_WAIT_RUNS) };
-}
-
 type Repo = SweepContext["repo"];
 
 /**
@@ -48,9 +27,6 @@ type Repo = SweepContext["repo"];
  */
 @Injectable()
 export class SweepService implements OnModuleInit {
-  /** By sweep and repository, then item number. */
-  private readonly attempts = new Map<string, Map<number, Attempt>>();
-
   constructor(
     @Inject(ENV) private readonly env: Env,
     @Inject(OCTOKIT) private readonly octokit: Octokit,
@@ -101,43 +77,17 @@ export class SweepService implements OnModuleInit {
   /** Returns what is left of the run's evaluation budget. */
   private async runRepository(sweep: Sweep, repo: Repo, budget: number): Promise<number> {
     const stale = await sweep.stale({ github: this.octokit, repo });
-    // An evaluation started from here on has seen what the sweep saw.
-    const observedAt = Date.now();
-
-    const attemptsKey = `${sweep.name} ${repo.fullName}`;
-    const previous = this.attempts.get(attemptsKey);
-    const attempts = new Map<number, Attempt>();
-    const counts = { evaluated: 0, covered: 0, waiting: 0, deferred: 0 };
-
-    const items = new Map(stale.map((item) => [item.number, item]));
-    for (const item of items.values()) {
-      const before = previous?.get(item.number);
-      if (before && before.wait > 0) {
-        attempts.set(item.number, { ...before, wait: before.wait - 1 });
-        counts.waiting++;
-      } else if (evaluatedSince(`${repo.fullName}#${item.number}`, observedAt)) {
-        attempts.set(item.number, afterEvaluation(before));
-        counts.covered++;
-      } else if (budget === 0) {
-        if (before) attempts.set(item.number, before);
-        counts.deferred++;
-      } else {
-        budget--;
-        await this.evaluate(sweep, repo, item);
-        attempts.set(item.number, afterEvaluation(before));
-        counts.evaluated++;
-      }
-    }
-    // Items the sweep no longer returns are fixed; their attempts end here.
-    this.attempts.set(attemptsKey, attempts);
+    const items = [...new Map(stale.map((item) => [item.number, item])).values()];
+    const evaluated = items.slice(0, budget);
+    for (const item of evaluated) await this.evaluate(sweep, repo, item);
 
     log.info("sweep: done", {
       sweep: sweep.name,
       repository: repo.fullName,
-      stale: items.size,
-      ...counts,
+      stale: items.length,
+      evaluated: evaluated.length,
     });
-    return budget;
+    return budget - evaluated.length;
   }
 
   private async evaluate(sweep: Sweep, repo: Repo, item: StaleItem): Promise<void> {

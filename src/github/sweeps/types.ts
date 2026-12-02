@@ -19,8 +19,9 @@ export interface SweepContext {
  *
  * A sweep keeps no state: it reads what the rules wrote (a label, a comment)
  * and compares it with the facts, so an item it keeps returning is one the
- * evaluation did not fix. Read in bulk — a call per item costs more than the
- * evaluations it saves.
+ * evaluation did not fix. Leave out what an evaluation cannot fix (a locked
+ * item): it would use up the run's evaluations every time. Read in bulk — a
+ * call per item costs more than the evaluations it saves.
  */
 export interface Sweep {
   /** Identifies the sweep in logs and as the `sweep:<name>` job. */

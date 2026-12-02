@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { recordEvaluation } from "../../src/github/engine/evaluations.js";
 import type { RegistryConfig, Rule } from "../../src/github/engine/types.js";
 import { SweepService } from "../../src/github/sweep.service.js";
 import { sweeps } from "../../src/github/sweeps/index.js";
@@ -158,28 +157,6 @@ describe("SweepService", () => {
       expect(evaluated()).toEqual([1, 2]);
     });
 
-    it("leaves out an item evaluated since the sweep saw it", async () => {
-      const { service, sweep, stale } = setup();
-      stale.mockResolvedValue(prs(1, 2));
-      evaluatePR.mockImplementationOnce(async () => {
-        recordEvaluation("home-assistant/core#2", Date.now());
-      });
-
-      await service.run(sweep);
-
-      expect(evaluated()).toEqual([1]);
-    });
-
-    it("does not count an evaluation from before the sweep looked", async () => {
-      const { service, sweep, stale } = setup();
-      recordEvaluation("home-assistant/core#1", Date.now() - 1);
-      stale.mockResolvedValue(prs(1));
-
-      await service.run(sweep);
-
-      expect(evaluated()).toEqual([1]);
-    });
-
     it("caps the evaluations of one run and picks up the rest on the next", async () => {
       const { service, sweep, stale } = setup({ rules: [] });
       const backlog = Array.from({ length: 120 }, (_, i) => i + 1);
@@ -193,32 +170,14 @@ describe("SweepService", () => {
       expect(evaluated()).toEqual(backlog);
     });
 
-    it("backs off an item the evaluation does not fix", async () => {
+    it("evaluates an item again on every run that returns it", async () => {
       const { service, sweep, stale } = setup();
       stale.mockResolvedValue(prs(1));
 
-      const runs: number[] = [];
-      for (let run = 1; run <= 16; run++) {
-        const before = evaluated().length;
-        await service.run(sweep);
-        if (evaluated().length > before) runs.push(run);
-      }
-
-      expect(runs).toEqual([1, 2, 4, 8, 16]);
-    });
-
-    it("starts over once the sweep stopped returning the item", async () => {
-      const { service, sweep, stale } = setup();
-      stale.mockResolvedValue(prs(1));
       await service.run(sweep);
       await service.run(sweep);
 
-      stale.mockResolvedValueOnce([]);
-      await service.run(sweep);
-      await service.run(sweep);
-      await service.run(sweep);
-
-      expect(evaluated()).toEqual([1, 1, 1, 1]);
+      expect(evaluated()).toEqual([1, 1]);
     });
   });
 });
