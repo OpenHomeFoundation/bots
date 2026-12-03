@@ -129,6 +129,10 @@ export class ParsedPath {
     return this.file.additions;
   }
 
+  get deletions() {
+    return this.file.deletions;
+  }
+
   get status() {
     return this.file.status;
   }
