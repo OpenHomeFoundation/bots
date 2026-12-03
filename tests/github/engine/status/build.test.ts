@@ -205,6 +205,48 @@ describe("buildStatus", () => {
       });
     });
   });
+
+  describe("quiet mode", () => {
+    it("returns a null body when no comment exists and all sections pass or skip", () => {
+      const result = buildStatus(
+        input({
+          quiet: true,
+          newSections: [section({ id: "a", status: "pass" }), section({ id: "b", status: "skip" })],
+        }),
+      );
+      expect(result.body).toBeNull();
+      expect(result.sections).toHaveLength(2);
+      expect(result.aggregate).toEqual({
+        state: "success",
+        description: "All checks passed (1 skipped)",
+      });
+    });
+
+    it.each(["fail", "pending", "warn"] as const)(
+      "renders a body when a %s section is present",
+      (status) => {
+        const result = buildStatus(
+          input({
+            quiet: true,
+            newSections: [section({ id: "a", status })],
+          }),
+        );
+        expect(result.body).toContain("## Checks");
+      },
+    );
+
+    it("keeps updating an existing comment even when all sections now pass", () => {
+      const previous = previousWith([section({ id: "a", status: "fail", message: "bad" })]);
+      const result = buildStatus(
+        input({
+          quiet: true,
+          previous,
+          newSections: [section({ id: "a", status: "pass", message: "fixed" })],
+        }),
+      );
+      expect(result.body).toContain("Everything's in order!");
+    });
+  });
 });
 
 describe("hasFailingSections", () => {

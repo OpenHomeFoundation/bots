@@ -150,7 +150,7 @@ export function renderStatus(
     author: extras.author ?? "",
     hasCommands: applicable.length > 0,
     commands: commandViews(slug, applicable),
-    hasChecks: visible.length > 0 || collapsed.length > 0,
+    hasChecks: visible.length > 0 || pending.length > 0 || collapsed.length > 0,
     hasFailures: failing.length > 0,
     hasVisibleRows: visible.length > 0,
     visibleRows: visible.map(rowView),
