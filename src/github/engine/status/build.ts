@@ -32,6 +32,11 @@ export interface StatusInput {
   /** Section IDs some live rule claims; anything else is swept as stale. */
   knownSectionIds: ReadonlySet<string>;
   help: { commandSlug: string; commands: readonly CommandHelpEntry[] };
+  /**
+   * When true and no comment exists yet, suppress creating one unless a
+   * section needs attention (`fail`, `pending`, `warn`) or a block is visible.
+   */
+  quiet?: boolean;
 }
 
 /**
@@ -117,6 +122,17 @@ export function buildStatus(input: StatusInput): StatusOutput {
     return { body: null, sections, blocks: blockStates, aggregate };
   }
 
+  // Quiet repos stay silent until something needs attention; once a comment
+  // exists (`input.previous` is set), keep updating it normally.
+  if (
+    input.quiet &&
+    !input.previous &&
+    !hasAttentionSections(sections) &&
+    Object.keys(blocks).length === 0
+  ) {
+    return { body: null, sections, blocks: blockStates, aggregate };
+  }
+
   const body = renderStatus(sections, input.target.repoFullName, input.target.kind, {
     author: input.target.author,
     commandSlug: input.help.commandSlug,
@@ -155,6 +171,19 @@ function aggregateStatus(sections: StatusSection[]): StatusAggregate {
     description:
       extras.length > 0 ? `All checks passed (${extras.join(", ")})` : "All checks passed",
   };
+}
+
+/**
+ * Whether a section needs the contributor's or reviewer's attention (`fail`,
+ * `pending`, or `warn`), as opposed to being collapsed (`pass`, `skip`).
+ */
+export function needsAttention(section: StatusSection): boolean {
+  const { status } = displaySection(section);
+  return status === "fail" || status === "pending" || status === "warn";
+}
+
+export function hasAttentionSections(sections: readonly StatusSection[]): boolean {
+  return sections.some(needsAttention);
 }
 
 /**

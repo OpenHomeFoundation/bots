@@ -8,8 +8,8 @@ const names = (items: readonly { name: string }[]) => items.map((item) => item.n
 describe("home-assistant/frontend", () => {
   const config = registryConfig.repositories["home-assistant/frontend"];
 
-  it("runs a dashboard and the rules for PRs that belong together", () => {
-    expect(config.dashboard).toBe(true);
+  it("runs a quiet dashboard and the rules for PRs that belong together", () => {
+    expect(config.dashboard).toBe("quiet");
     expect(names(config.rules)).toEqual(
       expect.arrayContaining(["belongs-together", "poke-linked", "follow-parent"]),
     );
