@@ -7,8 +7,8 @@ import { on } from "../../../engine/rule.js";
 import type { Rule, RuleOutput } from "../../../engine/types.js";
 import { MAX_INTEGRATION_LABELS } from "../../../helpers/integration-domains.js";
 import { domainsFromFiles } from "../helpers/integration-domains.js";
+import { addsNewIntegration } from "../helpers/new-integration.js";
 import { type ParsedPath, parseFiles } from "../helpers/parse-path.js";
-import { addsNewIntegration } from "./file-shape.js";
 
 const ANALYTICS_URL = "https://analytics.home-assistant.io/current_data.json";
 const TOP_COUNTS = [50, 100, 200];

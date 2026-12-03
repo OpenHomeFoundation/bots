@@ -15,6 +15,7 @@ import { mentionCodeOwners } from "../../rules/code-owner-mention.js";
 import { forbiddenFiles } from "../../rules/forbidden-files.js";
 import { mergeConflict } from "../../rules/merge-conflict.js";
 import { mergeTarget } from "../../rules/merge-target.js";
+import { pokeStacked } from "../../rules/poke-stacked.js";
 import { setIntegration } from "../../rules/set-integration.js";
 import {
   HomeAssistantRepository,
@@ -35,9 +36,10 @@ import { integrationTransport } from "./rules/integration-transport.js";
 import { issueContext } from "./rules/issue-context.js";
 import { issueLinks } from "./rules/issue-links.js";
 import { newIntegrationValidation } from "./rules/new-integration-validation.js";
+import { newPlatformValidation } from "./rules/new-platform-validation.js";
 import { platinumApproval } from "./rules/platinum-approval.js";
 import { qualityScale } from "./rules/quality-scale.js";
-import { singleNewPlatform } from "./rules/single-new-platform.js";
+import { title } from "./rules/title.js";
 
 const componentCodeowners = (domain: string) => `homeassistant/components/${domain}/*`;
 const domains = integrationDomains(domainsFromFiles);
@@ -62,7 +64,7 @@ export const homeAssistantCore: RepoManifest = {
     integrationTopRank,
     qualityScale({ domains }),
     newIntegrationValidation,
-    singleNewPlatform,
+    newPlatformValidation,
     configFlowTests,
     forbiddenFiles({ base: "dev", files: coreForbiddenFiles }),
     integrationTransport,
@@ -80,6 +82,7 @@ export const homeAssistantCore: RepoManifest = {
     // Mergeability
     mergeConflict,
     mergeTarget({ base: "dev" }),
+    pokeStacked({ base: "dev" }),
 
     // Review
     platinumApproval,
@@ -88,6 +91,7 @@ export const homeAssistantCore: RepoManifest = {
     changeType,
     fileShape,
     dependencyBump,
+    title,
     blockingLabels({
       "awaiting-frontend": { message: "This PR is awaiting changes to the frontend" },
     }),

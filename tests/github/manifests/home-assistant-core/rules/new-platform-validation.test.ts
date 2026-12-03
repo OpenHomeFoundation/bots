@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { EventType } from "../../../../../src/github/engine/event.js";
-import { singleNewPlatform } from "../../../../../src/github/manifests/home-assistant-core/rules/single-new-platform.js";
+import { newPlatformValidation } from "../../../../../src/github/manifests/home-assistant-core/rules/new-platform-validation.js";
 import { createMockContext, mockPRFiles, runRule } from "../../../helpers/mock-context.js";
 
-function makeFile(filename: string, status = "added") {
+function makeFile(filename: string, status = "added", patch?: string) {
   return {
     filename,
     status,
+    patch,
     additions: 10,
     deletions: 0,
     changes: 10,
@@ -26,7 +27,7 @@ function prContext(labels: string[] = []) {
   });
 }
 
-describe("single-new-platform", () => {
+describe("new-platform-validation", () => {
   it("skips when no platform is added", async () => {
     const context = prContext();
     mockPRFiles(context, [
@@ -34,8 +35,8 @@ describe("single-new-platform", () => {
       makeFile("homeassistant/components/hue/light.py", "modified"),
     ]);
 
-    const result = await runRule(singleNewPlatform, context);
-    expect(result?.section).toMatchObject({ id: "single-new-platform", status: "skip" });
+    const result = await runRule(newPlatformValidation, context);
+    expect(result?.section).toMatchObject({ id: "new-platform-validation", status: "skip" });
   });
 
   it("passes when a single platform is added", async () => {
@@ -46,8 +47,8 @@ describe("single-new-platform", () => {
       makeFile("tests/components/hue/test_sensor.py"),
     ]);
 
-    const result = await runRule(singleNewPlatform, context);
-    expect(result?.section).toMatchObject({ id: "single-new-platform", status: "pass" });
+    const result = await runRule(newPlatformValidation, context);
+    expect(result?.section).toMatchObject({ id: "new-platform-validation", status: "pass" });
     expect(result?.section?.message).toContain("`hue.sensor`");
   });
 
@@ -60,7 +61,7 @@ describe("single-new-platform", () => {
       makeFile("tests/components/hue/test_switch.py"),
     ]);
 
-    const result = await runRule(singleNewPlatform, context);
+    const result = await runRule(newPlatformValidation, context);
     expect(result?.section?.status).toBe("fail");
     expect(result?.section?.message).toContain("2 new platforms");
     expect(result?.section?.message).toContain("`hue.sensor`");
@@ -74,7 +75,7 @@ describe("single-new-platform", () => {
       makeFile("homeassistant/components/zwave_js/button.py"),
     ]);
 
-    const result = await runRule(singleNewPlatform, context);
+    const result = await runRule(newPlatformValidation, context);
     expect(result?.section?.status).toBe("fail");
   });
 
@@ -86,8 +87,64 @@ describe("single-new-platform", () => {
       makeFile("tests/components/hue/test_switch.py"),
     ]);
 
-    const result = await runRule(singleNewPlatform, context);
+    const result = await runRule(newPlatformValidation, context);
     expect(result?.section?.status).toBe("pass");
+  });
+
+  it("fails when actions are added alongside a new platform", async () => {
+    const context = prContext();
+    mockPRFiles(context, [
+      makeFile("homeassistant/components/hue/sensor.py"),
+      makeFile(
+        "homeassistant/components/hue/services.yaml",
+        "modified",
+        "@@ -1,2 +1,4 @@\n set_scene:\n   fields:\n+activate_scene:\n+  fields:",
+      ),
+    ]);
+
+    const result = await runRule(newPlatformValidation, context);
+    expect(result?.section?.status).toBe("fail");
+    expect(result?.section?.message).toContain("new actions (`hue.activate_scene`)");
+    expect(result?.section?.message).not.toContain("new platforms");
+  });
+
+  it("reports both issues when multiple platforms and actions are added", async () => {
+    const context = prContext();
+    mockPRFiles(context, [
+      makeFile("homeassistant/components/hue/sensor.py"),
+      makeFile("homeassistant/components/hue/switch.py"),
+      makeFile("homeassistant/components/hue/services.yaml", "added", "+activate_scene:"),
+    ]);
+
+    const result = await runRule(newPlatformValidation, context);
+    expect(result?.section?.status).toBe("fail");
+    expect(result?.section?.message).toContain("2 new platforms");
+    expect(result?.section?.message).toContain("`hue.activate_scene`");
+  });
+
+  it("passes a new platform that only extends existing actions", async () => {
+    const context = prContext();
+    mockPRFiles(context, [
+      makeFile("homeassistant/components/hue/sensor.py"),
+      makeFile(
+        "homeassistant/components/hue/services.yaml",
+        "modified",
+        "@@ -3,3 +3,3 @@\n     entity:\n-      domain: light\n+      domain: [light, sensor]",
+      ),
+    ]);
+
+    const result = await runRule(newPlatformValidation, context);
+    expect(result?.section).toMatchObject({ id: "new-platform-validation", status: "pass" });
+  });
+
+  it("skips actions added without a new platform", async () => {
+    const context = prContext();
+    mockPRFiles(context, [
+      makeFile("homeassistant/components/hue/services.yaml", "modified", "+activate_scene:"),
+    ]);
+
+    const result = await runRule(newPlatformValidation, context);
+    expect(result?.section).toMatchObject({ id: "new-platform-validation", status: "skip" });
   });
 
   it("skips new-integration PRs", async () => {
@@ -98,8 +155,8 @@ describe("single-new-platform", () => {
       makeFile("homeassistant/components/mydevice/light.py"),
     ]);
 
-    const result = await runRule(singleNewPlatform, context);
-    expect(result?.section).toMatchObject({ id: "single-new-platform", status: "skip" });
+    const result = await runRule(newPlatformValidation, context);
+    expect(result?.section).toMatchObject({ id: "new-platform-validation", status: "skip" });
   });
 
   it("skips new integrations detected from an added __init__.py", async () => {
@@ -110,7 +167,7 @@ describe("single-new-platform", () => {
       makeFile("homeassistant/components/mydevice/light.py"),
     ]);
 
-    const result = await runRule(singleNewPlatform, context);
+    const result = await runRule(newPlatformValidation, context);
     expect(result?.section?.status).toBe("skip");
   });
 
@@ -130,8 +187,8 @@ describe("single-new-platform", () => {
       makeFile("homeassistant/components/hue/switch.py"),
     ]);
 
-    const result = await runRule(singleNewPlatform, context);
-    expect(result?.section).toMatchObject({ id: "single-new-platform", status: "skip" });
+    const result = await runRule(newPlatformValidation, context);
+    expect(result?.section).toMatchObject({ id: "new-platform-validation", status: "skip" });
   });
 
   it("ignores labels other than new-integration", async () => {
@@ -147,7 +204,7 @@ describe("single-new-platform", () => {
       makeFile("homeassistant/components/hue/switch.py"),
     ]);
 
-    const result = await runRule(singleNewPlatform, context);
+    const result = await runRule(newPlatformValidation, context);
     expect(result?.section).toBeUndefined();
   });
 });

@@ -3,8 +3,8 @@ statuses:
     title: New integration validation
     status: skip
     message: Not checked on release PRs.
-  - id: single-new-platform
-    title: Single new platform
+  - id: new-platform-validation
+    title: New platform validation
     status: skip
     message: Not checked on release PRs.
   - id: config-flow-tests
@@ -39,6 +39,10 @@ statuses:
     title: Type of change
     status: skip
     message: Not checked on release PRs.
+  - id: title
+    title: PR title
+    status: skip
+    message: Not checked on release PRs.
 effects:
   - type: addLabels
     labels:
@@ -46,6 +50,9 @@ effects:
   - type: addLabels
     labels:
       - "Quality Scale: bronze"
+  - type: removeLabels
+    labels:
+      - merge-conflict
   - type: addLabels
     labels:
       - has-tests

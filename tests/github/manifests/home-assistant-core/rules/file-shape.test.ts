@@ -88,6 +88,32 @@ describe("file-shape", () => {
       expect(result?.labels).toContain("new-integration");
     });
 
+    it("adds new-integration when only a component manifest.json is added", async () => {
+      const context = createMockContext({ eventType: EventType.PULL_REQUEST_OPENED });
+      mockPRFiles(context, [
+        makeFile("homeassistant/components/newbrand/manifest.json", { status: "added" }),
+        makeFile("homeassistant/generated/integrations.json"),
+      ]);
+
+      const result = await runRule(fileShape, context);
+      expect(result?.labels).toContain("new-integration");
+    });
+
+    it("does not add new-integration when an existing integration gains a subpackage", async () => {
+      const context = createMockContext({ eventType: EventType.PULL_REQUEST_OPENED });
+      mockPRFiles(context, [
+        makeFile("homeassistant/components/knx/storage/migration/__init__.py", {
+          status: "added",
+        }),
+        makeFile("homeassistant/components/knx/storage/migration/manifest.json", {
+          status: "added",
+        }),
+      ]);
+
+      const result = await runRule(fileShape, context);
+      expect(result?.labels ?? []).not.toContain("new-integration");
+    });
+
     it("does not add new-integration when __init__.py is only modified", async () => {
       const context = createMockContext({ eventType: EventType.PULL_REQUEST_OPENED });
       mockPRFiles(context, [
@@ -190,6 +216,7 @@ describe("file-shape", () => {
       "packages/pylint-home-assistant/pylint_home_assistant/checkers/foo.py",
       "mypy_plugins/enum_identity_compare.py",
       "script/hassfest/manifest.py",
+      ".github/workflows/issue-triage.md",
     ])("counts tooling file %s towards small-pr threshold", async (filename) => {
       const context = createMockContext({ eventType: EventType.PULL_REQUEST_OPENED });
       mockPRFiles(context, [
@@ -205,6 +232,7 @@ describe("file-shape", () => {
       "packages/hassfest/tests/test_foo.py",
       "tests/pylint/test_foo.py",
       "packages/pylint-home-assistant/pylint_home_assistant/generated/mdi_icons.py",
+      ".github/workflows/issue-triage.lock.yml",
     ])("excludes %s from small-pr threshold count", async (filename) => {
       const context = createMockContext({ eventType: EventType.PULL_REQUEST_OPENED });
       mockPRFiles(context, [

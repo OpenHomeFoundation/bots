@@ -4,8 +4,8 @@ import { type CheckOutcome, check } from "../../../engine/rule.js";
 import { type ParsedPath, parseFiles } from "../helpers/parse-path.js";
 import { isReleasePR } from "../helpers/release-pr.js";
 
-const TEST_COVERAGE_RULE =
-  "[config flow test coverage](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/config-flow-test-coverage)";
+const CONFIG_FLOW_TESTS_URL =
+  "https://developers.home-assistant.io/docs/config_entries_config_flow_handler#testing-your-config-flow";
 
 const LIST = new Intl.ListFormat("en", { type: "conjunction" });
 
@@ -20,12 +20,11 @@ function testPath(domain: string): string {
   return `tests/components/${domain}/test_config_flow.py`;
 }
 
-/** Domains whose `config_flow.py` this PR adds. */
+/** Domains whose top-level `config_flow.py` this PR adds. */
 function addedFlowDomains(parsed: ParsedPath[]): string[] {
   const domains = parsed.flatMap((p) =>
     p.type === "component" &&
     p.status === "added" &&
-    p.filename === "config_flow.py" &&
     p.path === `homeassistant/components/${p.component}/config_flow.py`
       ? [p.component as string]
       : [],
@@ -60,27 +59,27 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | 
   }
 
   const parsed = await parseFiles(ctx, await ctx.target.files());
-  const domains = addedFlowDomains(parsed);
-  if (domains.length === 0) {
-    return { status: "skip", message: "No config flow added." };
+  const flows = addedFlowDomains(parsed);
+  if (flows.length === 0) {
+    return { status: "skip", message: "No new config flows added." };
   }
 
-  const missing: string[] = [];
-  for (const domain of domains) {
-    if (!(await hasFlowTests(ctx, parsed, domain))) missing.push(domain);
+  const untested: string[] = [];
+  for (const domain of flows) {
+    if (!(await hasFlowTests(ctx, parsed, domain))) untested.push(domain);
+  }
+  if (untested.length === 0) {
+    return { status: "pass", message: "New config flows come with config flow tests." };
   }
 
-  if (missing.length === 0) {
-    return {
-      status: "pass",
-      message: `Config flow tests found for ${LIST.format(domains.map((d) => `\`${d}\``))}.`,
-    };
-  }
+  const domains = LIST.format(untested.map((d) => `\`${d}\``));
+  const files = LIST.format(untested.map((d) => `\`${testPath(d)}\``));
   return {
     status: "fail",
     message:
-      `This PR adds a config flow without tests. Add ${LIST.format(missing.map((d) => `\`${testPath(d)}\``))} ` +
-      `covering every step of the flow. See the ${TEST_COVERAGE_RULE} rule.`,
+      `This PR adds a config flow to ${domains} without config flow tests. ` +
+      `Config flows require full test coverage, so add ${files}. ` +
+      `See the [testing docs](${CONFIG_FLOW_TESTS_URL}).`,
   };
 }
 
@@ -88,7 +87,7 @@ export const configFlowTests = check({
   id: "config-flow-tests",
   title: "Config flow tests",
   waivableBy: "member",
-  description: "Fails PRs that add a config flow without config flow tests",
+  description: "Fails PRs that add a `config_flow.py` without config flow tests",
   events: [
     EventType.PULL_REQUEST_OPENED,
     EventType.PULL_REQUEST_REOPENED,

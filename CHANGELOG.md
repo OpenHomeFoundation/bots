@@ -1,5 +1,41 @@
 # Changelog
 
+## [0.11.0](https://github.com/OpenHomeFoundation/bots/compare/v0.10.0...v0.11.0) (2026-11-30)
+
+
+### ✨ New features
+
+* **core:** check the form of PR titles ([#181](https://github.com/OpenHomeFoundation/bots/issues/181)) ([bd3babb](https://github.com/OpenHomeFoundation/bots/commit/bd3babb241d0fdb589ad758297ec7590b5a9ea3f))
+* **core:** fail PRs that add a config flow without config flow tests ([#106](https://github.com/OpenHomeFoundation/bots/issues/106)) ([2689456](https://github.com/OpenHomeFoundation/bots/commit/26894567bd95ad024c35959fe504b8792575c33e))
+* **core:** fail PRs that add a platform and actions together ([#101](https://github.com/OpenHomeFoundation/bots/issues/101)) ([30e426d](https://github.com/OpenHomeFoundation/bots/commit/30e426d6915319fabd6df945ee8938653b5001c4))
+* **core:** fail PRs that add more than one new integration ([#189](https://github.com/OpenHomeFoundation/bots/issues/189)) ([cd2247a](https://github.com/OpenHomeFoundation/bots/commit/cd2247a4fa1fe3e4f24b92c29bbe717e8a07f869))
+* **core:** pass the merge target check for stacked PRs ([#183](https://github.com/OpenHomeFoundation/bots/issues/183)) ([56bd7a9](https://github.com/OpenHomeFoundation/bots/commit/56bd7a9c2e9893b5706351553412cb695d0fd6a7))
+* **core:** re-evaluate stacked PRs when the PR below changes ([#194](https://github.com/OpenHomeFoundation/bots/issues/194)) ([5838ee8](https://github.com/OpenHomeFoundation/bots/commit/5838ee819677e5ddb41064abd6864149bebb52dc))
+* **discord:** add ux-discussion saved message ([#182](https://github.com/OpenHomeFoundation/bots/issues/182)) ([e52bd92](https://github.com/OpenHomeFoundation/bots/commit/e52bd924fb783149f454a2c04c3436eae80e0751))
+* **github:** fail new-integration PRs that add reauth or reconfigure flows ([#50](https://github.com/OpenHomeFoundation/bots/issues/50)) ([396f243](https://github.com/OpenHomeFoundation/bots/commit/396f243ac4a0e491d912afab959f73d8f260ea7e))
+
+
+### 🐛 Bug fixes
+
+* **core:** allow subentry reconfigure flows in new integrations ([#191](https://github.com/OpenHomeFoundation/bots/issues/191)) ([8d39f90](https://github.com/OpenHomeFoundation/bots/commit/8d39f9063c4eb8508400b24bfac3b755c5ce33ab))
+* **core:** ignore subpackages when detecting new integrations ([#192](https://github.com/OpenHomeFoundation/bots/issues/192)) ([a9c9089](https://github.com/OpenHomeFoundation/bots/commit/a9c90899c562723144eccc05b69c949a24da7122))
+* **core:** re-run the config flow tests check on edited PRs ([#193](https://github.com/OpenHomeFoundation/bots/issues/193)) ([533f995](https://github.com/OpenHomeFoundation/bots/commit/533f99561bea066142477c04abfe0a550e9bf1d1))
+* **github:** skip allowBots rules on items opened by automation ([#174](https://github.com/OpenHomeFoundation/bots/issues/174)) ([7a1605f](https://github.com/OpenHomeFoundation/bots/commit/7a1605f4328e7fbd434a495de880fdf0a7c0959b))
+* **supervisor:** skip the type-of-change check on bot pull requests ([#180](https://github.com/OpenHomeFoundation/bots/issues/180)) ([95ce3cc](https://github.com/OpenHomeFoundation/bots/commit/95ce3cc346b28508c49d23ef8d927ba103a3f0cf))
+
+
+### 🚀 Enhancements
+
+* **core:** rename the single-new-platform check ([#190](https://github.com/OpenHomeFoundation/bots/issues/190)) ([5a9dd23](https://github.com/OpenHomeFoundation/bots/commit/5a9dd23e7fe447a8c07f6503dd0fafc7ed001168))
+
+
+### 🧰 Maintenance
+
+* **deps:** pin dependencies ([#176](https://github.com/OpenHomeFoundation/bots/issues/176)) ([67cfe2a](https://github.com/OpenHomeFoundation/bots/commit/67cfe2a1ded0a5c72583ca861385af6f4d8eba56))
+* **deps:** pin node.js to 6bd9ab4 ([#175](https://github.com/OpenHomeFoundation/bots/issues/175)) ([72b367b](https://github.com/OpenHomeFoundation/bots/commit/72b367b98e19f44f474a2d19c1b052dd2efb132e))
+* **deps:** update all non-major dependencies ([#187](https://github.com/OpenHomeFoundation/bots/issues/187)) ([7c11caf](https://github.com/OpenHomeFoundation/bots/commit/7c11caf0c0814c179d49849712fd60aae8bfef88))
+* **deps:** update github-actions ([#188](https://github.com/OpenHomeFoundation/bots/issues/188)) ([3fbaa67](https://github.com/OpenHomeFoundation/bots/commit/3fbaa67d8f99be15fb13a8fc2e68489c6b8785b6))
+
 ## [0.10.0](https://github.com/OpenHomeFoundation/bots/compare/v0.9.0...v0.10.0) (2026-11-19)
 
 

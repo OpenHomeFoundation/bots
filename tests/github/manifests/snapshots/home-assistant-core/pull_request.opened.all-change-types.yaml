@@ -3,14 +3,14 @@ statuses:
     title: New integration validation
     status: pass
     message: Validation passed.
-  - id: single-new-platform
-    title: Single new platform
+  - id: new-platform-validation
+    title: New platform validation
     status: skip
     message: New-integration PRs are checked by new integration validation.
   - id: config-flow-tests
     title: Config flow tests
     status: pass
-    message: Config flow tests found for `awesome`.
+    message: New config flows come with config flow tests.
   - id: forbidden-files
     title: Forbidden files
     status: pass
@@ -39,6 +39,10 @@ statuses:
     title: Type of change
     status: pass
     message: "Type of change: `bugfix`, `dependency`, `new-integration`, `new-feature`, `deprecation`, `breaking-change`, `code-quality`, `developer-tooling`"
+  - id: title
+    title: PR title
+    status: pass
+    message: The title is clear.
 effects:
   - type: addLabels
     labels:
@@ -46,6 +50,9 @@ effects:
   - type: addLabels
     labels:
       - "Quality Scale: bronze"
+  - type: removeLabels
+    labels:
+      - merge-conflict
   - type: addLabels
     labels:
       - bugfix
