@@ -288,7 +288,7 @@ interface PullRequestLike {
   title?: string;
   labels?: { name: string }[];
   body?: string | null;
-  user?: { login: string } | null;
+  user?: { login: string; type?: string } | null;
   assignees?: ({ login: string } | null)[] | null;
   draft?: boolean;
   head?: { sha: string; ref?: string; repo?: { full_name: string } | null };
@@ -304,6 +304,7 @@ function seedFromPullRequestLike(pr: PullRequestLike): PullRequestSeed {
     ...(pr.labels ? { labels: pr.labels.map((l) => l.name) } : {}),
     ...(pr.body !== undefined ? { body: pr.body } : {}),
     ...(pr.user?.login ? { authorLogin: pr.user.login } : {}),
+    ...(pr.user?.type ? { authorIsBot: pr.user.type === "Bot" } : {}),
     ...(pr.assignees
       ? { assigneeLogins: pr.assignees.flatMap((a) => (a?.login ? [a.login] : [])) }
       : {}),

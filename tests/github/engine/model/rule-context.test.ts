@@ -71,6 +71,25 @@ describe("contextFromWebhook", () => {
     expect(github.pulls.get).not.toHaveBeenCalled();
   });
 
+  it("seeds whether a GitHub App opened the PR from the payload's account type", async () => {
+    const github = createFakeGitHub();
+    const base = prPayload() as unknown as { pull_request: Record<string, unknown> };
+    const payload = {
+      ...base,
+      pull_request: { ...base.pull_request, user: { login: "dep[bot]", type: "Bot" } },
+    } as unknown as WebhookEventPayload;
+    const ctx = ruleContextFromWebhook(
+      testEnv,
+      EMPTY_REGISTRY,
+      github.octokit,
+      payload,
+      EventType.PULL_REQUEST_OPENED,
+    );
+
+    expect(await (ctx.target as PullRequest).authorIsBot()).toBe(true);
+    expect(github.pulls.get).not.toHaveBeenCalled();
+  });
+
   it("extracts the changed label on labeled/unlabeled events", () => {
     const github = createFakeGitHub();
     const payload = prPayload({ action: "labeled", label: { name: "needs-docs" } });
