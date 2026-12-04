@@ -13,15 +13,29 @@ export const CLA_RECHECK_LABEL = "cla-recheck";
 /** The legacy bot labelled signed PRs; stripped so it can't contradict `cla-needed`. */
 const LEGACY_CLA_SIGNED_LABEL = "cla-signed";
 
-// Bot accounts that are not masked as bots.
-const IGNORED_AUTHOR_EMAILS = new Set([
-  "travis@travis-ci.org",
-  "ImgBotHelp@gmail.com",
-  "support@lokalise.com",
-  "github-action@users.noreply.github.com",
-  "cursoragent@cursor.com",
-  "noreply@anthropic.com",
-]);
+// Bot accounts that are not masked as bots: the email on their commits and,
+// where GitHub links that email to an account, its login.
+const IGNORED_AUTHORS: { email: string; login?: string }[] = [
+  { email: "travis@travis-ci.org" },
+  { email: "ImgBotHelp@gmail.com", login: "ImgBotApp" },
+  { email: "support@lokalise.com" },
+  { email: "github-action@users.noreply.github.com" },
+  { email: "cursoragent@cursor.com", login: "cursoragent" },
+  { email: "noreply@anthropic.com", login: "claude" },
+];
+const IGNORED_AUTHOR_EMAILS = new Set(IGNORED_AUTHORS.map((a) => a.email));
+const IGNORED_AUTHOR_LOGINS = new Set(
+  IGNORED_AUTHORS.flatMap((a) => (a.login ? [a.login.toLowerCase()] : [])),
+);
+
+/** Whether nobody can sign for this account: a GitHub App or an ignored author. */
+function neverSigns(account: { bot: boolean; login?: string; email?: string }): boolean {
+  return (
+    account.bot ||
+    IGNORED_AUTHOR_EMAILS.has(account.email ?? "") ||
+    IGNORED_AUTHOR_LOGINS.has(account.login?.toLowerCase() ?? "")
+  );
+}
 
 // Repositories that do not contain code.
 const IGNORED_REPOSITORIES = new Set([
@@ -78,11 +92,12 @@ function signLink(ctx: RuleContext<HandledEvent>): string {
 }
 
 /**
- * The CLA check. Every human commit author must have a signature on file;
- * commits not linked to a GitHub account can't be checked at all and fail
- * with instructions. Unsigned authors are recorded as pending signers so the
- * /cla-sign endpoint can find this PR when they sign — signing adds the
- * `cla-recheck` label, whose labeled event re-runs this check.
+ * The CLA check. Every human commit author and whoever opened the PR must
+ * have a signature on file; commits not linked to a GitHub account can't be
+ * checked at all and fail with instructions. Those still to sign are recorded
+ * as pending signers so the /cla-sign endpoint can find this PR and
+ * re-evaluate it when they sign; the `cla-recheck` label re-runs the check by
+ * hand.
  */
 export function claCheck(getStore: (env: Env) => ClaStore | undefined): Rule {
   async function evaluate(ctx: RuleContext<HandledEvent>): Promise<ClaOutcome | undefined> {
@@ -99,7 +114,12 @@ export function claCheck(getStore: (env: Env) => ClaStore | undefined): Rule {
 
     const commits = await ctx.target.commits();
     const relevant = commits.filter(
-      (c) => c.author?.type !== "Bot" && !IGNORED_AUTHOR_EMAILS.has(c.commit?.author?.email ?? ""),
+      (c) =>
+        !neverSigns({
+          bot: c.author?.type === "Bot",
+          login: c.author?.login,
+          email: c.commit?.author?.email,
+        }),
     );
 
     const unlinked = relevant.filter((c) => !c.author?.login);
@@ -131,6 +151,11 @@ export function claCheck(getStore: (env: Env) => ClaStore | undefined): Rule {
     }
 
     const shasByLogin = new Map<string, string[]>();
+    // A squash merge makes whoever opened the PR the author of what lands.
+    const opener = await ctx.target.authorLogin();
+    if (opener && !neverSigns({ bot: await ctx.target.authorIsBot(), login: opener })) {
+      shasByLogin.set(opener, []);
+    }
     for (const c of relevant) {
       const login = c.author?.login;
       if (!login) continue;
@@ -157,15 +182,16 @@ export function claCheck(getStore: (env: Env) => ClaStore | undefined): Rule {
         summary: "At least one contributor needs to sign the CLA.",
         message:
           `${who} — please [sign our Contributor License Agreement](${signLink(ctx)}). ` +
-          `We can review and accept this pull request once every commit author has signed.`,
+          `We can review and accept this pull request once its opener and every commit author ` +
+          `have signed.`,
         effects: [...effects, { type: "addLabels", labels: [CLA_NEEDED_LABEL] }],
       };
     }
 
     effects.push({ type: "removeLabels", labels: [CLA_NEEDED_LABEL, CLA_ERROR_LABEL] });
     const message =
-      relevant.length === 0
-        ? "All commit authors are bots — nothing to sign."
+      shasByLogin.size === 0
+        ? "Everyone involved is a bot — nothing to sign."
         : "Everyone involved has signed the CLA.";
     return { status: "pass", summary: message, message, effects };
   }
@@ -213,7 +239,8 @@ export function claCheck(getStore: (env: Env) => ClaStore | undefined): Rule {
 
   return {
     name: "cla",
-    description: "Requires every commit author to have signed the Contributor License Agreement.",
+    description:
+      "Requires every commit author and the PR opener to have signed the Contributor License Agreement.",
     statusSections: [{ id: "cla", title: "CLA", waivableBy: "member" }],
     events: on(
       [
