@@ -694,6 +694,42 @@ describe("dispatch", () => {
       expect(github.graphql).not.toHaveBeenCalled();
     });
 
+    it("drops the rows of rules that sit a PR out once it is retargeted onto a release branch", async () => {
+      const github = createFakeGitHub();
+      const url = "https://github.com/ha/c/pull/1#issuecomment-1";
+      github.issues.listComments.mockResolvedValue({
+        data: [{ ...dashboardComment("fail"), html_url: url }],
+      });
+      github.orgs.checkMembershipForUser.mockResolvedValue({ status: 204 });
+
+      const config: RegistryConfig = {
+        repositories: {
+          "home-assistant/core": {
+            rules: [claimsX],
+            commands: [],
+            dashboard: true,
+            releaseBranches: ["rc", "master"],
+          },
+        },
+      };
+      const context = createMockContext({
+        registry: config,
+        eventType: EventType.PULL_REQUEST_EDITED,
+        github,
+        payload: { action: "edited", pull_request: { base: { ref: "master" } } },
+      });
+
+      await dispatch(context);
+
+      expect(github.issues.updateComment).toHaveBeenCalledWith(
+        expect.objectContaining({ body: expect.not.stringContaining("section:x") }),
+      );
+      expect(github.repos.createCommitStatus).toHaveBeenCalledWith(
+        expect.objectContaining({ context: "ha-bot", state: "success" }),
+      );
+      expect(github.graphql).not.toHaveBeenCalled();
+    });
+
     it("on ready_for_review with only a pending dashboard section, does not draft", async () => {
       const github = createFakeGitHub();
       github.issues.listComments.mockResolvedValue({ data: [dashboardComment("pending")] });
