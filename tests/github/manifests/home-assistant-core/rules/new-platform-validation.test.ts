@@ -171,26 +171,6 @@ describe("new-platform-validation", () => {
     expect(result?.section?.status).toBe("skip");
   });
 
-  it("skips release PRs", async () => {
-    const context = createMockContext({
-      eventType: EventType.ON_DEMAND,
-      payload: {
-        pull_request: {
-          head: { sha: "abc123", ref: "rc" },
-          base: { ref: "master" },
-          labels: [],
-        },
-      },
-    });
-    mockPRFiles(context, [
-      makeFile("homeassistant/components/hue/sensor.py"),
-      makeFile("homeassistant/components/hue/switch.py"),
-    ]);
-
-    const result = await runRule(newPlatformValidation, context);
-    expect(result?.section).toMatchObject({ id: "new-platform-validation", status: "skip" });
-  });
-
   it("ignores labels other than new-integration", async () => {
     const context = createMockContext({
       eventType: EventType.PULL_REQUEST_LABELED,

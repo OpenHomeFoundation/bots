@@ -7,7 +7,6 @@ import { NEW_INTEGRATION_LABEL } from "../helpers/change-type.js";
 import { addedLines, fetchResultingIntegrationManifest } from "../helpers/integration-manifest.js";
 import { isNewIntegrationPR, newIntegrationDomains } from "../helpers/new-integration.js";
 import { type ParsedPath, parseFiles } from "../helpers/parse-path.js";
-import { isReleasePR } from "../helpers/release-pr.js";
 
 /**
  * Files outside its own folders that a new integration is expected to change:
@@ -149,10 +148,6 @@ async function definesMigrateEntry(
 
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | undefined> {
   if ("label" in ctx.event && ctx.event.label !== NEW_INTEGRATION_LABEL) return;
-  if (await isReleasePR(ctx.target)) {
-    return { status: "skip", message: "Not checked on release PRs." };
-  }
-
   const files = await ctx.target.files();
   const parsed = await parseFiles(ctx, files);
 

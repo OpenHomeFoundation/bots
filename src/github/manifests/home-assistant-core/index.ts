@@ -57,6 +57,7 @@ export const homeAssistantCore: RepoManifest = {
   slug: HomeAssistantRepository.CORE,
   aliases: ["justanotherariel/hass_core"], // TODO: remove alias and alias functionality
   dashboard: true,
+  releaseBranches: ["rc", "master"],
   integrationPath: componentCodeowners,
   rules: [
     // Integrations

@@ -2,7 +2,6 @@ import { EventType } from "../../../engine/event.js";
 import type { RuleContext } from "../../../engine/model/rule-context.js";
 import { type CheckOutcome, check } from "../../../engine/rule.js";
 import { parseFiles } from "../helpers/parse-path.js";
-import { isReleasePR } from "../helpers/release-pr.js";
 
 const CONFIG_FLOW_TESTS_URL =
   "https://developers.home-assistant.io/docs/config_entries_config_flow_handler#testing-your-config-flow";
@@ -15,10 +14,6 @@ type HandledEvent =
   | EventType.ON_DEMAND;
 
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | undefined> {
-  if (await isReleasePR(ctx.target)) {
-    return { status: "skip", message: "Not checked on release PRs." };
-  }
-
   const parsed = await parseFiles(ctx, await ctx.target.files());
 
   const flows = new Set<string>();
