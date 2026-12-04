@@ -33,9 +33,14 @@ const BOT_AUTHORS = new Set([
 
 /** The repo's rules that can run on this item. */
 async function itemRules(context: RuleContext): Promise<Rule[]> {
-  const { rules } = context.repoConfig;
-  if (!BOT_AUTHORS.has(await context.target.authorLogin())) return rules;
-  return rules.filter((rule) => rule.allowBots !== false);
+  let { rules } = context.repoConfig;
+  if (BOT_AUTHORS.has(await context.target.authorLogin())) {
+    rules = rules.filter((rule) => rule.allowBots !== false);
+  }
+  if (await context.isMemberReleasePR()) {
+    rules = rules.filter((rule) => rule.allowReleasePRs === true);
+  }
+  return rules;
 }
 
 export async function matchRules(context: RuleContext): Promise<Rule[]> {

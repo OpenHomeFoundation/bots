@@ -137,6 +137,13 @@ export interface Rule {
    */
   allowBots?: boolean;
   /**
+   * Set `true` for a rule that also runs on a member's PR into one of the
+   * repo's release branches (`releaseBranches`). Rules sit those out by
+   * default: such a PR ships work that was reviewed and labelled on PRs of
+   * its own.
+   */
+  allowReleasePRs?: boolean;
+  /**
    * Status sections this rule may emit. The dispatcher takes the union
    * across all rules registered for the repo/org and uses it to sweep stale
    * sections out of the status comment — any section in the existing
@@ -173,6 +180,8 @@ export interface RepoConfig {
   commands: Command[];
   /** Enable the PR dashboard on this repo */
   dashboard?: boolean;
+  /** Branches the repo releases from; backs {@link RuleContext.isMemberReleasePR}. */
+  releaseBranches?: string[];
   /**
    * CODEOWNERS path of an integration domain (e.g. `hue` →
    * `homeassistant/components/hue/*`); backs the code-owner permission check.

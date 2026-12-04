@@ -243,6 +243,17 @@ export class RuleContext<E extends EventType = EventType> {
     return data.map((pr) => ({ number: pr.number, headBranch: inRepoHeadBranch(pr) }));
   }
 
+  /**
+   * Whether a member opened this PR into one of the repo's release branches.
+   * Always false on a repo that declares none.
+   */
+  async isMemberReleasePR(): Promise<boolean> {
+    const pr = this.target;
+    const branches = this.repoConfig.releaseBranches ?? [];
+    if (pr.kind !== "pull_request" || branches.length === 0) return false;
+    return branches.includes(await pr.baseRef()) && (await this.hasMember(await pr.authorLogin()));
+  }
+
   /** Whether the login is an organization member; false on any failure. */
   hasMember(login: string): Promise<boolean> {
     return isOrgMember(this.github, this.org.name, login, this.reads.org);

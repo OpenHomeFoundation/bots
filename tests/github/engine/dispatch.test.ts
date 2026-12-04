@@ -34,6 +34,38 @@ const noBotRule: Rule = {
   events: { [EventType.PULL_REQUEST_OPENED]: async () => undefined },
 };
 
+const releaseRule: Rule = {
+  name: "release-rule",
+  description: "",
+  allowReleasePRs: true,
+  events: { [EventType.PULL_REQUEST_OPENED]: async () => undefined },
+};
+
+/** A PR into `base` on a repo running `rules`, by a member unless told otherwise. */
+function releaseContext(opts: {
+  rules: Rule[];
+  base: string;
+  member?: boolean;
+  releaseBranches?: string[];
+}) {
+  const github = createFakeGitHub();
+  if (opts.member ?? true) github.orgs.checkMembershipForUser.mockResolvedValue({ status: 204 });
+  return createMockContext({
+    github,
+    registry: {
+      repositories: {
+        "home-assistant/core": {
+          rules: opts.rules,
+          commands: [],
+          releaseBranches: opts.releaseBranches,
+        },
+      },
+    },
+    eventType: EventType.PULL_REQUEST_OPENED,
+    payload: { pull_request: { head: { sha: "abc123" }, base: { ref: opts.base } } },
+  });
+}
+
 describe("matchRules", () => {
   it("matches repo rule with correct event type", async () => {
     const config: RegistryConfig = {
@@ -128,6 +160,42 @@ describe("matchRules", () => {
     });
     const matched = await matchRules(context);
     expect(matched).toHaveLength(1);
+  });
+
+  it.each(["rc", "master"])(
+    "runs only allowReleasePRs: true rules on a member's PR into %s",
+    async (base) => {
+      const context = releaseContext({
+        rules: [testRule, releaseRule],
+        base,
+        releaseBranches: ["rc", "master"],
+      });
+      expect((await matchRules(context)).map((rule) => rule.name)).toEqual(["release-rule"]);
+    },
+  );
+
+  it("runs every rule on a release branch PR by anyone else", async () => {
+    const context = releaseContext({
+      rules: [testRule],
+      base: "rc",
+      member: false,
+      releaseBranches: ["rc", "master"],
+    });
+    expect(await matchRules(context)).toHaveLength(1);
+  });
+
+  it("runs every rule on a member's PR into any other branch", async () => {
+    const context = releaseContext({
+      rules: [testRule],
+      base: "dev",
+      releaseBranches: ["rc", "master"],
+    });
+    expect(await matchRules(context)).toHaveLength(1);
+  });
+
+  it("runs every rule on a repo that declares no release branches", async () => {
+    const context = releaseContext({ rules: [testRule], base: "master" });
+    expect(await matchRules(context)).toHaveLength(1);
   });
 
   it("returns empty for unknown repo/org", async () => {
