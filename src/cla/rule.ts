@@ -215,6 +215,7 @@ export function claCheck(getStore: (env: Env) => ClaStore | undefined): Rule {
     name: "cla",
     description: "Requires every commit author to have signed the Contributor License Agreement.",
     statusSections: [{ id: "cla", title: "CLA", waivableBy: "member" }],
+    allowReleasePRs: true,
     events: on(
       [
         EventType.PULL_REQUEST_OPENED,

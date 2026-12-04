@@ -73,5 +73,6 @@ export const draftOnChangesRequested: Rule = {
   description:
     "Converts a PR to draft when a member or bot review requests changes, and explains " +
     "the ready-for-review flow once per PR.",
+  allowReleasePRs: true,
   events: on([EventType.PULL_REQUEST_REVIEW_SUBMITTED], evaluate),
 };
