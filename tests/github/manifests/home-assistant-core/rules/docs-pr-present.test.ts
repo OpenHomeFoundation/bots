@@ -36,7 +36,7 @@ describe("docs-missing handler", () => {
         pull_request: {
           labels: [{ name: "new-integration" }],
           head: { sha: "abc123" },
-          body: "Added a cool new integration",
+          body: "Added a cool new integration\n## Additional information",
           base: { ref: "dev" },
         },
       },
@@ -53,7 +53,7 @@ describe("docs-missing handler", () => {
         pull_request: {
           labels: [{ name: "new-integration" }],
           head: { sha: "abc123" },
-          body: "Docs PR: home-assistant/home-assistant.io#12345",
+          body: "## Additional information\nDocs PR: home-assistant/home-assistant.io#12345",
           base: { ref: "dev" },
         },
       },
@@ -70,7 +70,7 @@ describe("docs-missing handler", () => {
         pull_request: {
           labels: [{ name: "new-platform" }],
           head: { sha: "abc123" },
-          body: "Docs: https://github.com/home-assistant/home-assistant.io/pull/999",
+          body: "## Additional information\n- Link to documentation pull request: https://github.com/home-assistant/home-assistant.io/pull/999",
           base: { ref: "dev" },
         },
       },
@@ -78,6 +78,101 @@ describe("docs-missing handler", () => {
 
     const result = await runRule(docsPrPresent, context);
     expect(result?.section?.status).toBe("pass");
+  });
+
+  it("fails when the docs link is outside Additional information", async () => {
+    const context = createMockContext({
+      eventType: EventType.ON_DEMAND,
+      payload: {
+        pull_request: {
+          labels: [{ name: "new-integration" }],
+          head: { sha: "abc123" },
+          body: "## Proposed change\nDocs PR: home-assistant/home-assistant.io#12345\n## Additional information\n",
+          base: { ref: "dev" },
+        },
+      },
+    });
+
+    const result = await runRule(docsPrPresent, context);
+    expect(result?.section).toMatchObject({ id: "docs-missing", status: "fail" });
+  });
+
+  it.each([
+    ["only another repo is linked", [{ name: "new-integration" }], "home-assistant/frontend#7"],
+    [
+      "the docs-missing label is set, even with a docs link",
+      [{ name: "docs-missing" }],
+      "home-assistant/home-assistant.io#12345",
+    ],
+  ])("fails when %s", async (_, labels, link) => {
+    const context = createMockContext({
+      eventType: EventType.ON_DEMAND,
+      payload: {
+        pull_request: {
+          labels,
+          head: { sha: "abc123" },
+          body: `## Additional information\n${link}`,
+          base: { ref: "dev" },
+        },
+      },
+    });
+
+    const result = await runRule(docsPrPresent, context);
+    expect(result?.section).toMatchObject({ id: "docs-missing", status: "fail" });
+  });
+
+  it("applies when the New integration box is ticked", async () => {
+    const context = createMockContext({
+      eventType: EventType.ON_DEMAND,
+      payload: {
+        pull_request: {
+          labels: [],
+          head: { sha: "abc123" },
+          body: "## Type of change\n- [x] New integration (thank you!)\n## Additional information",
+          base: { ref: "dev" },
+        },
+      },
+    });
+
+    const result = await runRule(docsPrPresent, context);
+    expect(result?.section).toMatchObject({ id: "docs-missing", status: "fail" });
+  });
+
+  it("skips when the Additional information section is gone", async () => {
+    const context = createMockContext({
+      eventType: EventType.ON_DEMAND,
+      payload: {
+        pull_request: {
+          labels: [{ name: "new-integration" }],
+          head: { sha: "abc123" },
+          body: "Docs PR: home-assistant/home-assistant.io#12345",
+          base: { ref: "dev" },
+        },
+      },
+    });
+
+    const result = await runRule(docsPrPresent, context);
+    expect(result?.section).toMatchObject({
+      status: "skip",
+      message: "Not checked: the **Additional information** section is missing.",
+    });
+  });
+
+  it("still fails on the docs-missing label when the section is gone", async () => {
+    const context = createMockContext({
+      eventType: EventType.ON_DEMAND,
+      payload: {
+        pull_request: {
+          labels: [{ name: "docs-missing" }],
+          head: { sha: "abc123" },
+          body: "No template.",
+          base: { ref: "dev" },
+        },
+      },
+    });
+
+    const result = await runRule(docsPrPresent, context);
+    expect(result?.section?.status).toBe("fail");
   });
 
   it("emits only its status section — the dispatcher synthesizes the aggregate check", async () => {
@@ -110,7 +205,11 @@ describe("docs-missing handler", () => {
       eventType: EventType.PULL_REQUEST_OPENED,
       github,
       payload: {
-        pull_request: { labels: [], body: "Added a cool new integration", base: { ref: "dev" } },
+        pull_request: {
+          labels: [],
+          body: "Added a cool new integration\n## Additional information",
+          base: { ref: "dev" },
+        },
       },
     });
     mockPRFiles(context, [

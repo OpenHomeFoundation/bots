@@ -36,7 +36,7 @@ function touching(...domains: string[]) {
 }
 
 const CODE_QUALITY =
-  "- [x] Code quality improvements to existing code or addition of tests (refactoring, typing, performance, etc.)";
+  "## Type of change\n- [x] Code quality improvements to existing code or addition of tests (refactoring, typing, performance, etc.)";
 
 function review(login: string, state: string) {
   return { state, user: { login, type: "User" } };
@@ -191,14 +191,14 @@ describe("platinum-approval", () => {
     const result = await setup({
       files: touching("hue"),
       member: true,
-      body: "- [x] Code quality improvements to existing code or addition of tests",
+      body: "## Type of change\n- [x] Code quality improvements to existing code or addition of tests",
     });
     expect(result?.section?.status).toBe("warn");
   });
 
   it.each([
-    "- [x] New feature (which adds functionality to an existing integration)",
-    "- [x] Developer tooling (CI, GitHub workflows, linters and checkers, scripts, AI instructions, code owners)",
+    "## Type of change\n- [x] New feature (which adds functionality to an existing integration)",
+    "## Type of change\n- [x] Developer tooling (CI, GitHub workflows, linters and checkers, scripts, AI instructions, code owners)",
   ])("enforces on a member's change marked %s", async (body) => {
     const result = await setup({ files: touching("hue"), member: true, body });
     expect(result?.section?.status).toBe("pending");

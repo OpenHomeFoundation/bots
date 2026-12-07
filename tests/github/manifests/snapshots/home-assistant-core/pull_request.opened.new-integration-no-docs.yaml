@@ -18,7 +18,7 @@ statuses:
   - id: docs-missing
     title: Documentation
     status: fail
-    message: Missing documentation PR
+    message: "Missing documentation PR: link it in the **Additional information** section."
   - id: belongs-together
     title: Belongs together
     status: skip

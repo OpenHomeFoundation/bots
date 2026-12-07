@@ -24,7 +24,7 @@ describe("change-type", () => {
         eventType: EventType.PULL_REQUEST_OPENED,
         payload: {
           pull_request: {
-            body: "- [x] Bugfix (non-breaking change which fixes an issue)",
+            body: "## Type of change\n- [x] Bugfix (non-breaking change which fixes an issue)",
             base: { ref: "dev" },
             head: { sha: "abc123" },
           },
@@ -51,7 +51,7 @@ describe("change-type", () => {
         eventType: EventType.PULL_REQUEST_OPENED,
         payload: {
           pull_request: {
-            body: `- [x] ${description}`,
+            body: `## Type of change\n- [x] ${description}`,
             base: { ref: "dev" },
             head: { sha: "abc123" },
           },
@@ -69,6 +69,7 @@ describe("change-type", () => {
         payload: {
           pull_request: {
             body: [
+              "## Type of change",
               "- [x] Bugfix (non-breaking change which fixes an issue)",
               "- [x] Breaking change (fix/feature causing existing functionality to break)",
             ].join("\n"),
@@ -88,7 +89,7 @@ describe("change-type", () => {
         eventType: EventType.PULL_REQUEST_OPENED,
         payload: {
           pull_request: {
-            body: "- [ ] Bugfix (non-breaking change which fixes an issue)",
+            body: "## Type of change\n- [ ] Bugfix (non-breaking change which fixes an issue)",
             base: { ref: "dev" },
             head: { sha: "abc123" },
           },
@@ -105,7 +106,7 @@ describe("change-type", () => {
         eventType: EventType.PULL_REQUEST_EDITED,
         payload: {
           pull_request: {
-            body: "- [x] Breaking change (fix/feature causing existing functionality to break)",
+            body: "## Type of change\n- [x] Breaking change (fix/feature causing existing functionality to break)",
             base: { ref: "dev" },
             head: { sha: "abc123" },
             labels: [{ name: "bugfix" }, { name: "small-pr" }],
@@ -127,6 +128,7 @@ describe("change-type", () => {
         payload: {
           pull_request: {
             body: [
+              "## Type of change",
               "- [x] Bugfix (non-breaking change which fixes an issue)",
               "- [x] Breaking change (fix/feature causing existing functionality to break)",
             ].join("\n"),
@@ -147,7 +149,7 @@ describe("change-type", () => {
         eventType: EventType.PULL_REQUEST_OPENED,
         payload: {
           pull_request: {
-            body: "## Proposed change\nSome description but no type checked.",
+            body: "## Proposed change\nSome description but no type checked.\n## Type of change",
             base: { ref: "dev" },
             head: { sha: "abc123" },
           },
@@ -175,7 +177,7 @@ describe("change-type", () => {
         eventType: EventType.PULL_REQUEST_EDITED,
         payload: {
           pull_request: {
-            body: "## Proposed change\nAuthor unchecked everything.",
+            body: "## Proposed change\nAuthor unchecked everything.\n## Type of change",
             base: { ref: "dev" },
             head: { sha: "abc123" },
             labels: [{ name: "bugfix" }, { name: "breaking-change" }, { name: "small-pr" }],
@@ -196,7 +198,7 @@ describe("change-type", () => {
         eventType: EventType.PULL_REQUEST_OPENED,
         payload: {
           pull_request: {
-            body: "## Proposed change\nNo type box checked.",
+            body: "## Proposed change\nNo type box checked.\n## Type of change",
             base: { ref: "dev" },
             head: { sha: "abc123" },
             labels: [],
@@ -215,7 +217,7 @@ describe("change-type", () => {
         eventType: EventType.PULL_REQUEST_OPENED,
         payload: {
           pull_request: {
-            body: "- [x] Bugfix (non-breaking change which fixes an issue)",
+            body: "## Type of change\n- [x] Bugfix (non-breaking change which fixes an issue)",
             base: { ref: "dev" },
             head: { sha: "abc123" },
             labels: [],
@@ -235,6 +237,7 @@ describe("change-type", () => {
         payload: {
           pull_request: {
             body: [
+              "## Type of change",
               "- [x] Bugfix (non-breaking change which fixes an issue)",
               "- [x] Breaking change (fix/feature causing existing functionality to break)",
             ].join("\n"),
@@ -259,7 +262,7 @@ describe("change-type", () => {
         eventType: EventType.PULL_REQUEST_OPENED,
         payload: {
           pull_request: {
-            body: "- [x] Bugfix (non-breaking change which fixes an issue)",
+            body: "## Type of change\n- [x] Bugfix (non-breaking change which fixes an issue)",
             base: { ref: "dev" },
             head: { sha: "abc123" },
             labels: [],
@@ -283,7 +286,7 @@ describe("change-type", () => {
         eventType: EventType.PULL_REQUEST_OPENED,
         payload: {
           pull_request: {
-            body: "- [x] New integration (thank you!)",
+            body: "## Type of change\n- [x] New integration (thank you!)",
             base: { ref: "dev" },
             head: { sha: "abc123" },
             labels: [],
@@ -302,7 +305,7 @@ describe("change-type", () => {
         eventType: EventType.PULL_REQUEST_OPENED,
         payload: {
           pull_request: {
-            body: "- [x] New integration (thank you!)",
+            body: "## Type of change\n- [x] New integration (thank you!)",
             base: { ref: "dev" },
             head: { sha: "abc123" },
             labels: [],
@@ -324,6 +327,7 @@ describe("change-type", () => {
         payload: {
           pull_request: {
             body: [
+              "## Type of change",
               "- [x] New integration (thank you!)",
               "- [x] Bugfix (non-breaking change which fixes an issue)",
             ].join("\n"),
@@ -348,6 +352,7 @@ describe("change-type", () => {
         payload: {
           pull_request: {
             body: [
+              "## Type of change",
               "- [x] Bugfix (non-breaking change which fixes an issue)",
               "- [x] Breaking change (fix/feature causing existing functionality to break)",
             ].join("\n"),
@@ -374,6 +379,7 @@ describe("change-type", () => {
         payload: {
           pull_request: {
             body: [
+              "## Type of change",
               "- [x] New integration (thank you!)",
               "- [x] Breaking change (fix/feature causing existing functionality to break)",
             ].join("\n"),
@@ -395,6 +401,27 @@ describe("change-type", () => {
     });
   });
 
+  it("skips without touching labels when the Type of change section is gone", async () => {
+    const context = createMockContext({
+      eventType: EventType.PULL_REQUEST_EDITED,
+      payload: {
+        pull_request: {
+          body: "- [x] New feature (which adds functionality to an existing integration)",
+          base: { ref: "dev" },
+          head: { sha: "abc123" },
+          labels: [{ name: "bugfix" }],
+        },
+      },
+    });
+
+    const result = await runRule(changeType, context);
+    expect(result?.section).toMatchObject({
+      status: "skip",
+      message: "Not checked: the **Type of change** section is missing.",
+    });
+    expect(result?.effects).toEqual([]);
+  });
+
   it("is excluded from bot senders by the dispatcher", () => {
     expect(changeType.allowBots).toBe(false);
   });
@@ -404,7 +431,7 @@ describe("change-type", () => {
       eventType: EventType.PULL_REQUEST_EDITED,
       payload: {
         pull_request: {
-          body: "- [x] Bugfix (non-breaking change which fixes an issue)",
+          body: "## Type of change\n- [x] Bugfix (non-breaking change which fixes an issue)",
           base: { ref: "dev" },
           head: { sha: "abc123" },
           labels: [],
@@ -421,7 +448,7 @@ describe("change-type", () => {
       eventType: EventType.PULL_REQUEST_SYNCHRONIZE,
       payload: {
         pull_request: {
-          body: "- [x] Bugfix (non-breaking change which fixes an issue)",
+          body: "## Type of change\n- [x] Bugfix (non-breaking change which fixes an issue)",
           base: { ref: "dev" },
           head: { sha: "abc123" },
           labels: [],

@@ -18,7 +18,7 @@ statuses:
   - id: docs-missing
     title: Documentation
     status: fail
-    message: Missing documentation PR
+    message: "Missing documentation PR: link it in the **Additional information** section."
   - id: belongs-together
     title: Belongs together
     status: skip
@@ -42,7 +42,7 @@ statuses:
   - id: type-of-change
     title: Type of change
     status: pass
-    message: "Type of change: `bugfix`, `dependency`, `new-integration`, `new-feature`, `deprecation`, `breaking-change`, `code-quality`, `developer-tooling`"
+    message: "Type of change: `dependency`, `bugfix`, `new-integration`, `new-feature`, `deprecation`, `breaking-change`, `code-quality`, `developer-tooling`"
   - id: title
     title: PR title
     status: pass
@@ -59,8 +59,8 @@ effects:
       - merge-conflict
   - type: addLabels
     labels:
-      - bugfix
       - dependency
+      - bugfix
       - new-integration
       - new-feature
       - deprecation

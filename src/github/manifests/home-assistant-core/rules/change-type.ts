@@ -2,13 +2,12 @@ import { EventType } from "../../../engine/event.js";
 import type { RuleContext } from "../../../engine/model/rule-context.js";
 import { type CheckOutcome, check } from "../../../engine/rule.js";
 import type { Effect } from "../../../engine/types.js";
-import {
-  NEW_INTEGRATION_LABEL,
-  pickedTypeLabels,
-  TYPE_OF_CHANGE_LABELS,
-} from "../helpers/change-type.js";
 import { addsNewIntegration } from "../helpers/new-integration.js";
 import { parseFiles } from "../helpers/parse-path.js";
+import { corePRTemplate } from "../pr-template.js";
+
+const SECTION = corePRTemplate.sections.typeOfChange;
+const TYPE_OF_CHANGE_LABELS = Object.values(SECTION.checkboxes).map((box) => box.data.label);
 
 function formatPicked(labels: string[]): string {
   return labels.map((l) => `\`${l}\``).join(", ");
@@ -56,8 +55,19 @@ type HandledEvent =
   | EventType.ON_DEMAND;
 
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome> {
+  const { text, checkboxes: boxes } = corePRTemplate.read(await ctx.target.body()).typeOfChange;
+  // The PR description check reports the missing section; labels stay as they are.
+  if (text === undefined) {
+    return {
+      status: "skip",
+      message: `Not checked: the **${SECTION.heading}** section is missing.`,
+    };
+  }
+
   const effects: Effect[] = [];
-  const picked = pickedTypeLabels(await ctx.target.body());
+  const picked = Object.values(boxes)
+    .filter((box) => box.ticked)
+    .map((box) => box.data.label);
 
   if (picked.length > 0) {
     effects.push({ type: "addLabels", labels: picked });
@@ -66,9 +76,9 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome> {
   // Sync stale type-of-change labels off the PR based on the body. Multiple
   // checked boxes are valid (a PR can be both a `bugfix` and a `breaking-change`),
   // so the cleanup always runs against the picked set.
-  const pickedSet = new Set(picked);
+  const pickedSet = new Set<string>(picked);
   const current = new Set(await ctx.target.labels());
-  const toRemove = [...TYPE_OF_CHANGE_LABELS].filter(
+  const toRemove = TYPE_OF_CHANGE_LABELS.filter(
     (candidate) => current.has(candidate) && !pickedSet.has(candidate),
   );
   if (toRemove.length > 0) {
@@ -85,7 +95,7 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome> {
     const files = await ctx.target.files();
     const parsed = await parseFiles(ctx, files);
     const addsIntegration = addsNewIntegration(parsed);
-    const newIntegrationPicked = picked.includes(NEW_INTEGRATION_LABEL);
+    const newIntegrationPicked = boxes.newIntegration.ticked;
     if (newIntegrationPicked && !addsIntegration) {
       rowState = { kind: "spurious-new-integration" };
     } else if (!newIntegrationPicked && addsIntegration) {

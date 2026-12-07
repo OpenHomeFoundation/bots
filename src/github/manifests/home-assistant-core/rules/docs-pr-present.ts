@@ -1,12 +1,11 @@
-import { type ItemRef, slugOf } from "../../../../util/item-ref.js";
-import { extractAllLinks } from "../../../../util/pr-body.js";
+import { slugOf } from "../../../../util/item-ref.js";
 import { EventType } from "../../../engine/event.js";
 import type { RuleContext } from "../../../engine/model/rule-context.js";
 import { type CheckOutcome, check } from "../../../engine/rule.js";
 import { HomeAssistantRepository } from "../../home-assistant-org.js";
-import { NEW_INTEGRATION_LABEL, pickedTypeLabels } from "../helpers/change-type.js";
 import { addsNewIntegration } from "../helpers/new-integration.js";
 import { parseFiles } from "../helpers/parse-path.js";
+import { corePRTemplate } from "../pr-template.js";
 
 type HandledEvent =
   | EventType.PULL_REQUEST_OPENED
@@ -23,13 +22,14 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | 
   if ("label" in ctx.event && !RELEVANT_LABELS.has(ctx.event.label)) return;
 
   const currentLabels = new Set(await ctx.target.labels());
+  const description = corePRTemplate.read(await ctx.target.body());
 
   // Derived from the PR itself (body checkbox, file shape) plus human-applied
   // labels — never from labels other rules maintain.
   const hasNewIntegrationOrPlatform =
     currentLabels.has("new-integration") ||
     currentLabels.has("new-platform") ||
-    pickedTypeLabels(await ctx.target.body()).includes(NEW_INTEGRATION_LABEL) ||
+    description.typeOfChange.checkboxes.newIntegration.ticked ||
     addsNewIntegration(await parseFiles(ctx, await ctx.target.files()));
   const hasDocsMissingLabel = currentLabels.has("docs-missing");
   const docsApplies = hasNewIntegrationOrPlatform || hasDocsMissingLabel;
@@ -42,24 +42,31 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | 
     };
   }
 
-  let needsDocumentation = hasDocsMissingLabel;
-  if (!needsDocumentation && hasNewIntegrationOrPlatform) {
-    const linksToDocs = extractAllLinks(await ctx.target.body()).filter(
-      (link): link is ItemRef => slugOf(link) === HomeAssistantRepository.HOME_ASSISTANT_IO,
-    );
-    needsDocumentation = linksToDocs.length === 0;
+  const { additionalInformation } = corePRTemplate.sections;
+  // The PR description check reports the missing section.
+  if (description.additionalInformation.text === undefined && !hasDocsMissingLabel) {
+    return {
+      status: "skip",
+      message: `Not checked: the **${additionalInformation.heading}** section is missing.`,
+    };
   }
-
+  const linked = description.additionalInformation.links.some(
+    (link) => slugOf(link) === HomeAssistantRepository.HOME_ASSISTANT_IO,
+  );
+  if (linked && !hasDocsMissingLabel) return { status: "pass", message: "Documentation PR linked" };
   return {
-    status: needsDocumentation ? "fail" : "pass",
-    message: needsDocumentation ? "Missing documentation PR" : "Documentation PR linked",
+    status: "fail",
+    message: linked
+      ? "Missing documentation PR"
+      : `Missing documentation PR: link it in the **${additionalInformation.heading}** section.`,
   };
 }
 
 export const docsPrPresent = check({
   id: "docs-missing",
   title: "Documentation",
-  description: "Checks new integrations and platforms have a linked documentation PR",
+  description:
+    "Checks new integrations and platforms link a documentation PR under Additional information",
   events: [
     EventType.PULL_REQUEST_OPENED,
     EventType.PULL_REQUEST_REOPENED,

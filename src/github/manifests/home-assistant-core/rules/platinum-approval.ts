@@ -2,8 +2,8 @@ import { EventType } from "../../../engine/event.js";
 import type { RuleContext } from "../../../engine/model/rule-context.js";
 import { type CheckOutcome, check } from "../../../engine/rule.js";
 import { fetchIntegrationManifest, QualityScale } from "../../../helpers/integration-manifest.js";
-import { CODE_QUALITY_LABEL, pickedTypeLabels } from "../helpers/change-type.js";
 import { domainsFromFiles } from "../helpers/integration-domains.js";
+import { corePRTemplate } from "../pr-template.js";
 
 type HandledEvent =
   | EventType.PULL_REQUEST_OPENED
@@ -95,7 +95,7 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | 
   // which would hide it from the review queue and make the approval it's
   // waiting for impossible.
   const relaxed =
-    pickedTypeLabels(await ctx.target.body()).includes(CODE_QUALITY_LABEL) &&
+    corePRTemplate.read(await ctx.target.body()).typeOfChange.checkboxes.codeQuality.ticked &&
     (await ctx.hasMember(author));
   return {
     status: relaxed ? "warn" : "pending",
