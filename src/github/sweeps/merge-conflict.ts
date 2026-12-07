@@ -11,7 +11,7 @@ const LIST_QUERY = `query($owner: String!, $repo: String!, $cursor: String) {
   repository(owner: $owner, name: $repo) {
     pullRequests(states: OPEN, first: 100, after: $cursor) {
       pageInfo { hasNextPage endCursor }
-      nodes { number locked mergeable labels(first: 100) { nodes { name } } }
+      nodes { number locked mergeable baseRefName labels(first: 100) { nodes { name } } }
     }
   }
 }`;
@@ -20,6 +20,7 @@ interface ListedPullRequest {
   number: number;
   locked: boolean;
   mergeable: "MERGEABLE" | "CONFLICTING" | "UNKNOWN";
+  baseRefName: string;
   labels: { nodes: ({ name: string } | null)[] };
 }
 
@@ -64,6 +65,9 @@ async function stale(context: SweepContext): Promise<StaleItem[]> {
       if (pr.mergeable === "UNKNOWN") return false;
       // Dispatch skips a locked pull request, so evaluating it changes nothing.
       if (pr.locked) return false;
+      // The rule sits a member's pull request into a release branch out, and
+      // asking who is a member would cost a call per item.
+      if (context.releaseBranches.includes(pr.baseRefName)) return false;
       const labels = pr.labels.nodes.map((label) => label?.name);
       // The bot's write would count as activity and cancel the pending close.
       if (labels.includes(STALE_LABEL)) return false;

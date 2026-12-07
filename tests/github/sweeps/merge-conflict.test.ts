@@ -18,6 +18,7 @@ function page(prs: Listed[], endCursor: string | null = null) {
           number,
           locked: false,
           mergeable,
+          baseRefName: "dev",
           labels: { nodes: labels.map((name) => ({ name })) },
         })),
       },
@@ -29,9 +30,13 @@ function setup(...pages: ReturnType<typeof page>[]) {
   const graphql = vi.fn(async (_query: string, _variables: { cursor: string | null }) => page([]));
   for (const next of pages) graphql.mockResolvedValueOnce(next);
   const stale = async () =>
-    (await mergeConflictSweep.stale({ github: { graphql } as never, repo })).map(
-      (item) => item.number,
-    );
+    (
+      await mergeConflictSweep.stale({
+        github: { graphql } as never,
+        repo,
+        releaseBranches: ["rc", "master"],
+      })
+    ).map((item) => item.number);
   return { graphql, stale };
 }
 
@@ -59,6 +64,19 @@ describe("merge-conflict sweep", () => {
       [2, "CONFLICTING"],
     ]);
     listing.repository.pullRequests.nodes[0].locked = true;
+    const { stale } = setup(listing);
+
+    expect(await stale()).toEqual([2]);
+  });
+
+  it("leaves out a pull request into a release branch, which the rule may sit out", async () => {
+    const listing = page([
+      [1, "CONFLICTING"],
+      [2, "CONFLICTING"],
+      [3, "MERGEABLE", "merge-conflict"],
+    ]);
+    listing.repository.pullRequests.nodes[0].baseRefName = "rc";
+    listing.repository.pullRequests.nodes[2].baseRefName = "master";
     const { stale } = setup(listing);
 
     expect(await stale()).toEqual([2]);

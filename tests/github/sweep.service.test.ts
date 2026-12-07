@@ -19,7 +19,11 @@ const beta = rule("beta");
 
 const registry: RegistryConfig = {
   repositories: {
-    "home-assistant/core": { rules: [alpha, rule("other")], commands: [] },
+    "home-assistant/core": {
+      rules: [alpha, rule("other")],
+      commands: [],
+      releaseBranches: ["rc", "master"],
+    },
     "home-assistant/frontend": { rules: [rule("other")], commands: [] },
   },
   orgs: { esphome: { rules: [beta], commands: [] } },
@@ -99,6 +103,15 @@ describe("SweepService", () => {
       const { service, sweep, repositories } = setup({ rules: [alpha, beta] });
       await service.run(sweep);
       expect(repositories()).toEqual(["home-assistant/core", "esphome/esphome"]);
+    });
+
+    it("hands the sweep each repository's release branches", async () => {
+      const { service, sweep, stale } = setup({ rules: [alpha, beta] });
+      await service.run(sweep);
+      expect(stale.mock.calls.map(([context]) => context.releaseBranches)).toEqual([
+        ["rc", "master"],
+        [],
+      ]);
     });
 
     it("matches a rule by name", async () => {
