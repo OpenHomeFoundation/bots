@@ -11,6 +11,7 @@ import type { RepoManifest } from "./types.js";
 export const homeAssistantFrontend: RepoManifest = {
   slug: HomeAssistantRepository.FRONTEND,
   dashboard: true,
+  releaseBranches: ["rc", "master"],
   rules: [
     // Related PRs
     ...homeAssistantLinkRules,

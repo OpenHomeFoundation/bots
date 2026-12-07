@@ -132,7 +132,9 @@ describe("new-integration-validation", () => {
     ]);
 
     const result = await runRule(newIntegrationValidation, context);
-    expect(result?.section?.status).toBe("pass");
+    // Fails only for touching knx at all, not for adding two integrations.
+    expect(result?.section?.message).not.toContain("single new integration");
+    expect(result?.section?.message).toContain("Revert the changes to");
   });
 
   it("ignores platforms and diagnostics of existing integrations the PR touches", async () => {
@@ -145,7 +147,11 @@ describe("new-integration-validation", () => {
     ]);
 
     const result = await runRule(newIntegrationValidation, context);
-    expect(result?.section).toMatchObject({ id: "new-integration-validation", status: "pass" });
+    // Only the changes outside the new integration are reported, not their content.
+    const message = result?.section?.message ?? "";
+    expect(message).toContain("`homeassistant/components/kitchen_sink/diagnostics.py`");
+    expect(message).not.toContain("single platform");
+    expect(message).not.toContain("Remove `diagnostics.py`");
   });
 
   it("fails when diagnostics are included", async () => {
@@ -317,7 +323,9 @@ describe("new-integration-validation", () => {
     ]);
 
     const result = await runRule(newIntegrationValidation, context);
-    expect(result?.section).toMatchObject({ id: "new-integration-validation", status: "pass" });
+    const message = result?.section?.message ?? "";
+    expect(message).toContain("`homeassistant/components/other/services.yaml`");
+    expect(message).not.toContain("Remove the actions");
   });
 
   it("reports both actions and deferred flows", async () => {
@@ -337,6 +345,96 @@ describe("new-integration-validation", () => {
     expect(result?.section?.status).toBe("fail");
     expect(result?.section?.message).toContain("`mydevice.reboot`");
     expect(result?.section?.message).toContain("`reauth` flow");
+  });
+
+  it("fails when files outside the new integration are changed", async () => {
+    const context = newIntegrationContext();
+    mockPRFiles(context, [
+      makeFile("homeassistant/components/mydevice/__init__.py"),
+      makeFile("homeassistant/components/mydevice/sensor.py"),
+      makeFile("tests/components/mydevice/test_sensor.py"),
+      makeFile(".github/copilot-instructions.md", "modified"),
+      makeFile("AGENTS.md", "modified"),
+      makeFile(".pre-commit-config.yaml", "modified"),
+      makeFile("homeassistant/const.py", "modified"),
+      makeFile("homeassistant/components/other/sensor.py", "modified"),
+    ]);
+
+    const result = await runRule(newIntegrationValidation, context);
+    expect(result?.section?.status).toBe("fail");
+    const message = result?.section?.message ?? "";
+    for (const path of [
+      ".github/copilot-instructions.md",
+      "AGENTS.md",
+      ".pre-commit-config.yaml",
+      "homeassistant/const.py",
+      "homeassistant/components/other/sensor.py",
+    ]) {
+      expect(message).toContain(`\`${path}\``);
+    }
+    expect(message).not.toContain("mydevice");
+  });
+
+  it("allows the generated and required files a new integration changes", async () => {
+    const context = newIntegrationContext();
+    mockPRFiles(context, [
+      makeFile("homeassistant/components/mydevice/__init__.py"),
+      makeFile("homeassistant/components/mydevice/sensor.py"),
+      makeFile("tests/components/mydevice/__init__.py"),
+      makeFile("homeassistant/generated/integrations.json", "modified"),
+      makeFile("homeassistant/generated/config_flows.py", "modified"),
+      makeFile("homeassistant/brands/acme.json", "modified"),
+      makeFile("CODEOWNERS", "modified"),
+      makeFile("requirements_all.txt", "modified"),
+      makeFile("requirements_test_all.txt", "modified"),
+      makeFile(".strict-typing", "modified"),
+      makeFile("mypy.ini", "modified"),
+    ]);
+
+    const result = await runRule(newIntegrationValidation, context);
+    expect(result?.section).toMatchObject({ id: "new-integration-validation", status: "pass" });
+  });
+
+  it("treats a manifest-only (virtual) integration's folder as its own", async () => {
+    const context = newIntegrationContext();
+    mockPRFiles(context, [
+      makeFile("homeassistant/components/mybrand/manifest.json"),
+      makeFile("homeassistant/brands/mybrand.json", "modified"),
+      makeFile("homeassistant/generated/integrations.json", "modified"),
+    ]);
+
+    const result = await runRule(newIntegrationValidation, context);
+    expect(result?.section).toMatchObject({ id: "new-integration-validation", status: "pass" });
+  });
+
+  it("lets internal integrations change files outside their folder", async () => {
+    const context = newIntegrationContext();
+    mockPRFiles(context, [
+      makeFile("homeassistant/components/mydevice/__init__.py"),
+      {
+        ...makeFile("homeassistant/components/mydevice/manifest.json"),
+        patch: patchOf(
+          JSON.stringify({ domain: "mydevice", name: "My Device", quality_scale: "internal" }),
+        ),
+      },
+      makeFile("homeassistant/loader.py", "modified"),
+      makeFile("script/hassfest/quality_scale.py", "modified"),
+      makeFile("homeassistant/components/assist_pipeline/manifest.json", "modified"),
+    ]);
+
+    const result = await runRule(newIntegrationValidation, context);
+    expect(result?.section).toMatchObject({ id: "new-integration-validation", status: "pass" });
+  });
+
+  it("lists at most five paths outside the new integration", async () => {
+    const context = newIntegrationContext();
+    mockPRFiles(context, [
+      makeFile("homeassistant/components/mydevice/__init__.py"),
+      ...Array.from({ length: 7 }, (_, i) => makeFile(`script/tool_${i}.py`, "modified")),
+    ]);
+
+    const result = await runRule(newIntegrationValidation, context);
+    expect(result?.section?.message).toContain("and 2 more");
   });
 
   it("reports both issues when multiple platforms AND diagnostics", async () => {
@@ -526,7 +624,9 @@ describe("new-integration-validation", () => {
       ]);
 
       const result = await runRule(newIntegrationValidation, context);
-      expect(result?.section?.status).toBe("pass");
+      const message = result?.section?.message ?? "";
+      expect(message).toContain("`homeassistant/components/other/config_flow.py`");
+      expect(message).not.toContain("flow —");
     });
 
     it("reads the file at the head commit when GitHub omits the patch", async () => {
@@ -549,27 +649,6 @@ describe("new-integration-validation", () => {
       expect(result?.section?.status).toBe("fail");
       expect(result?.section?.message).toContain("`reauth` flow");
     });
-  });
-
-  it("skips release PRs", async () => {
-    const context = createMockContext({
-      eventType: EventType.ON_DEMAND,
-      payload: {
-        pull_request: {
-          head: { sha: "abc123", ref: "rc" },
-          base: { ref: "master" },
-          labels: [{ name: "new-integration" }],
-        },
-      },
-    });
-    mockPRFiles(context, [
-      makeFile("homeassistant/components/mydevice/__init__.py"),
-      makeFile("homeassistant/components/mydevice/sensor.py"),
-      makeFile("homeassistant/components/mydevice/light.py"),
-    ]);
-
-    const result = await runRule(newIntegrationValidation, context);
-    expect(result?.section).toMatchObject({ id: "new-integration-validation", status: "skip" });
   });
 
   it("listens to PR state and label events plus on_demand", () => {

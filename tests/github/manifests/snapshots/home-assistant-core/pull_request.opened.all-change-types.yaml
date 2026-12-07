@@ -50,6 +50,9 @@ effects:
   - type: addLabels
     labels:
       - "Quality Scale: bronze"
+  - type: removeLabels
+    labels:
+      - merge-conflict
   - type: addLabels
     labels:
       - bugfix

@@ -39,3 +39,6 @@ effects:
   - type: addLabels
     labels:
       - "Quality Scale: platinum"
+  - type: removeLabels
+    labels:
+      - merge-conflict

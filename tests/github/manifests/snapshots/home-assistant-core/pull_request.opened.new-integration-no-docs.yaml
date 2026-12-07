@@ -44,6 +44,9 @@ statuses:
     status: pass
     message: The title is clear.
 effects:
+  - type: removeLabels
+    labels:
+      - merge-conflict
   - type: addLabels
     labels:
       - new-integration

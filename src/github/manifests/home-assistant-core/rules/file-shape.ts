@@ -54,11 +54,11 @@ function removesPlatform(parsed: ParsedPath[]): boolean {
 }
 
 function isSmall(parsed: ParsedPath[]): boolean {
-  const additions = parsed.reduce(
-    (total, f) => (f.type === "test" || f.type === null ? total : total + f.additions),
-    0,
-  );
-  return additions < SMALL_PR_THRESHOLD;
+  const counted = parsed.filter((f) => f.type !== "test" && f.type !== null);
+  const additions = counted.reduce((total, f) => total + f.additions, 0);
+  const deletions = counted.reduce((total, f) => total + f.deletions, 0);
+  // A large removal takes as long to review as a large addition.
+  return Math.max(additions, deletions) < SMALL_PR_THRESHOLD;
 }
 
 function isMetadataOnly(parsed: ParsedPath[]): boolean {

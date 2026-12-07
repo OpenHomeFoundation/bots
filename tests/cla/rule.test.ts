@@ -25,6 +25,8 @@ function claContext(opts: {
   eventType?: EventType;
   label?: string;
   repository?: string;
+  /** Who opened the PR. Defaults to `testuser`, a user account. */
+  opener?: { login: string; type?: string };
   /** Repo has a dashboard (modern mode). Defaults to true; false = legacy mode. */
   dashboard?: boolean;
 }) {
@@ -42,6 +44,7 @@ function claContext(opts: {
     payload: {
       action: opts.eventType === EventType.PULL_REQUEST_LABELED ? "labeled" : "opened",
       ...(opts.label ? { label: { name: opts.label } } : {}),
+      ...(opts.opener ? { pull_request: { user: { type: "User", ...opts.opener } } } : {}),
       repository: {
         full_name: fullName,
         name: fullName.split("/")[1],
@@ -50,6 +53,9 @@ function claContext(opts: {
     },
   });
 }
+
+const ALICE = { login: "alice" };
+const BOB = { login: "bob" };
 
 const userCommit = (sha: string, login: string): MockCommit => ({
   sha,
@@ -60,7 +66,10 @@ const userCommit = (sha: string, login: string): MockCommit => ({
 describe("cla", () => {
   it("passes without a label and clears the failure labels when every author has signed", async () => {
     const rule = claCheck(() => fakeStore(["alice"]));
-    const result = await runRule(rule, claContext({ commits: [userCommit("a1", "alice")] }));
+    const result = await runRule(
+      rule,
+      claContext({ commits: [userCommit("a1", "alice")], opener: ALICE }),
+    );
     expect(result?.section?.status).toBe("pass");
     expect(result?.labels).toBeUndefined();
     expect(result?.removeLabels).toEqual(
@@ -70,7 +79,10 @@ describe("cla", () => {
 
   it("strips the legacy cla-signed label when a signature is missing", async () => {
     const rule = claCheck(() => fakeStore([]));
-    const result = await runRule(rule, claContext({ commits: [userCommit("b1", "bob")] }));
+    const result = await runRule(
+      rule,
+      claContext({ commits: [userCommit("b1", "bob")], opener: BOB }),
+    );
     expect(result?.labels).toEqual(["cla-needed"]);
     expect(result?.removeLabels).toEqual(["cla-signed"]);
   });
@@ -80,7 +92,7 @@ describe("cla", () => {
     const rule = claCheck(() => store);
     const result = await runRule(
       rule,
-      claContext({ commits: [userCommit("a1", "alice"), userCommit("b1", "bob")] }),
+      claContext({ commits: [userCommit("a1", "alice"), userCommit("b1", "bob")], opener: ALICE }),
     );
     expect(result?.section?.status).toBe("fail");
     expect(result?.section?.message).toContain("@bob");
@@ -139,19 +151,87 @@ describe("cla", () => {
 
   it("does not post the walkthrough for unsigned-author failures", async () => {
     const rule = claCheck(() => fakeStore([]));
-    const result = await runRule(rule, claContext({ commits: [userCommit("b1", "bob")] }));
+    const result = await runRule(
+      rule,
+      claContext({ commits: [userCommit("b1", "bob")], opener: BOB }),
+    );
     expect(result?.section?.status).toBe("fail");
     expect(result?.effects.find((e) => e.type === "commentOnce")).toBeUndefined();
   });
 
-  it("passes without a label when all commits are from bots", async () => {
+  it("passes without a label when a bot opened the PR and wrote every commit", async () => {
     const rule = claCheck(() => fakeStore([]));
     const result = await runRule(
       rule,
-      claContext({ commits: [{ sha: "a1", author: { login: "dep-bot", type: "Bot" } }] }),
+      claContext({
+        commits: [{ sha: "a1", author: { login: "dep-bot", type: "Bot" } }],
+        opener: { login: "dep-bot", type: "Bot" },
+      }),
     );
     expect(result?.section?.status).toBe("pass");
     expect(result?.labels).toBeUndefined();
+  });
+
+  it("fails when whoever opened the PR has not signed, though every commit author has", async () => {
+    const store = fakeStore(["alice"]);
+    const rule = claCheck(() => store);
+    const result = await runRule(
+      rule,
+      claContext({ commits: [userCommit("a1", "alice")], opener: { login: "alicebot" } }),
+    );
+    expect(result?.section?.status).toBe("fail");
+    expect(result?.section?.message).toContain("@alicebot");
+    expect(result?.section?.message).toContain("once its opener and every commit author");
+    expect(result?.labels).toEqual(["cla-needed"]);
+    expect(store.recordPendingSigners).toHaveBeenCalledWith([
+      { login: "alicebot", shas: [], pr: { owner: "home-assistant", repo: "core", number: 1 } },
+    ]);
+  });
+
+  it("asks an unsigned opener once, listing the commits they also wrote", async () => {
+    const store = fakeStore([]);
+    const rule = claCheck(() => store);
+    const result = await runRule(
+      rule,
+      claContext({ commits: [userCommit("b1", "bob")], opener: BOB }),
+    );
+    expect(result?.section?.message).toMatch(/^@bob — /);
+    expect(store.recordPendingSigners).toHaveBeenCalledWith([
+      { login: "bob", shas: ["b1"], pr: { owner: "home-assistant", repo: "core", number: 1 } },
+    ]);
+  });
+
+  it("asks no signature of a GitHub App that opened a PR of signed commits", async () => {
+    const store = fakeStore(["alice"]);
+    const rule = claCheck(() => store);
+    const result = await runRule(
+      rule,
+      claContext({
+        commits: [userCommit("a1", "alice")],
+        opener: { login: "agent[bot]", type: "Bot" },
+      }),
+    );
+    expect(result?.section?.status).toBe("pass");
+    expect(result?.section?.message).toBe("Everyone involved has signed the CLA.");
+    expect(store.recordPendingSigners).not.toHaveBeenCalled();
+  });
+
+  it("asks no signature of an ignored author, as PR opener or as commit author", async () => {
+    const store = fakeStore(["alice"]);
+    const rule = claCheck(() => store);
+    const result = await runRule(
+      rule,
+      claContext({
+        commits: [
+          userCommit("a1", "alice"),
+          { sha: "c1", author: { login: "claude", type: "User" } },
+          { sha: "c2", author: null, commit: { author: { email: "noreply@anthropic.com" } } },
+        ],
+        opener: { login: "Claude" },
+      }),
+    );
+    expect(result?.section?.status).toBe("pass");
+    expect(store.recordPendingSigners).not.toHaveBeenCalled();
   });
 
   it("re-checks and strips the label on cla-recheck", async () => {
@@ -160,6 +240,7 @@ describe("cla", () => {
       rule,
       claContext({
         commits: [userCommit("a1", "alice")],
+        opener: ALICE,
         eventType: EventType.PULL_REQUEST_LABELED,
         label: "cla-recheck",
       }),
@@ -205,7 +286,7 @@ describe("cla legacy mode (repo without a dashboard)", () => {
     const rule = claCheck(() => fakeStore([]));
     const result = await runRule(
       rule,
-      claContext({ commits: [userCommit("b1", "bob")], dashboard: false }),
+      claContext({ commits: [userCommit("b1", "bob")], opener: BOB, dashboard: false }),
     );
     expect(result?.sections).toEqual([]);
     expect(result?.output.blocks).toBeUndefined();
@@ -215,7 +296,7 @@ describe("cla legacy mode (repo without a dashboard)", () => {
     const rule = claCheck(() => fakeStore([]));
     const result = await runRule(
       rule,
-      claContext({ commits: [userCommit("b1", "bob")], dashboard: false }),
+      claContext({ commits: [userCommit("b1", "bob")], opener: BOB, dashboard: false }),
     );
 
     expect(result?.effects).toContainEqual({
@@ -229,6 +310,25 @@ describe("cla legacy mode (repo without a dashboard)", () => {
     expect(comment).toMatchObject({ marker: "<!-- cla-bot-comment -->" });
     expect((comment as { body: string }).body).toContain("@bob");
     expect(result?.labels).toEqual(["cla-needed"]);
+  });
+
+  it("fails the cla-bot status and names the opener when only they have not signed", async () => {
+    const rule = claCheck(() => fakeStore(["alice"]));
+    const result = await runRule(
+      rule,
+      claContext({
+        commits: [userCommit("a1", "alice")],
+        opener: { login: "alicebot" },
+        dashboard: false,
+      }),
+    );
+
+    expect(result?.effects).toContainEqual(
+      expect.objectContaining({ type: "commitStatus", context: "cla-bot", state: "failure" }),
+    );
+    const comment = result?.effects.find((e) => e.type === "commentOnce") as { body: string };
+    expect(comment.body).toContain("@alicebot");
+    expect(comment.body).not.toContain("@alice,");
   });
 
   it("reports unlinked commits with the walkthrough comment and a failing status", async () => {
@@ -258,7 +358,7 @@ describe("cla legacy mode (repo without a dashboard)", () => {
     const rule = claCheck(() => fakeStore(["alice"]));
     const result = await runRule(
       rule,
-      claContext({ commits: [userCommit("a1", "alice")], dashboard: false }),
+      claContext({ commits: [userCommit("a1", "alice")], opener: ALICE, dashboard: false }),
     );
 
     expect(result?.effects).toContainEqual({
