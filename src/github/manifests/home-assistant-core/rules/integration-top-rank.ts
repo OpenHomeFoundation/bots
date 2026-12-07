@@ -9,6 +9,7 @@ import { MAX_INTEGRATION_LABELS } from "../../../helpers/integration-domains.js"
 import { domainsFromFiles } from "../helpers/integration-domains.js";
 import { addsNewIntegration } from "../helpers/new-integration.js";
 import { type ParsedPath, parseFiles } from "../helpers/parse-path.js";
+import { TOP_RANK_LABEL_PREFIX } from "../labels.js";
 
 const ANALYTICS_URL = "https://analytics.home-assistant.io/current_data.json";
 const TOP_COUNTS = [50, 100, 200];
@@ -42,7 +43,9 @@ async function getTopLabels(parsed: ParsedPath[]): Promise<string[]> {
       }
     }
 
-    return TOP_COUNTS.filter((count) => bestRank < count).map((count) => `Top ${count}`);
+    return TOP_COUNTS.filter((count) => bestRank < count).map(
+      (count) => `${TOP_RANK_LABEL_PREFIX}${count}`,
+    );
   } catch (err) {
     log.warn("getTopLabels: analytics fetch failed", { error: String(err) });
     return [];

@@ -27,6 +27,7 @@ import type { RepoManifest } from "../types.js";
 import { coreForbiddenFiles } from "./forbidden-files.js";
 import { domainsFromFiles } from "./helpers/integration-domains.js";
 import { coreIssueContext } from "./issue-context.js";
+import { CoreLabel } from "./labels.js";
 import { corePRTemplate } from "./pr-template.js";
 import { changeType } from "./rules/change-type.js";
 import { configFlowTests } from "./rules/config-flow-tests.js";
@@ -47,12 +48,12 @@ const componentCodeowners = (domain: string) => `homeassistant/components/${doma
 const domains = integrationDomains(domainsFromFiles);
 
 const MANAGEABLE_LABELS = [
-  "needs-more-information",
-  "problem in dependency",
-  "problem in custom component",
-  "problem in config",
-  "problem in device",
-  "feature-request",
+  CoreLabel.NEEDS_MORE_INFORMATION,
+  CoreLabel.PROBLEM_IN_DEPENDENCY,
+  CoreLabel.PROBLEM_IN_CUSTOM_COMPONENT,
+  CoreLabel.PROBLEM_IN_CONFIG,
+  CoreLabel.PROBLEM_IN_DEVICE,
+  CoreLabel.FEATURE_REQUEST,
 ];
 
 export const homeAssistantCore: RepoManifest = {
@@ -100,7 +101,7 @@ export const homeAssistantCore: RepoManifest = {
     dependencyBump,
     title,
     blockingLabels({
-      "awaiting-frontend": { message: "This PR is awaiting changes to the frontend" },
+      [CoreLabel.AWAITING_FRONTEND]: { message: "This PR is awaiting changes to the frontend" },
     }),
 
     // Org-wide

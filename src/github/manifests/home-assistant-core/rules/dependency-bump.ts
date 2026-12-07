@@ -2,6 +2,7 @@ import { EventType } from "../../../engine/event.js";
 import type { RuleContext } from "../../../engine/model/rule-context.js";
 import { on } from "../../../engine/rule.js";
 import type { Rule, RuleOutput } from "../../../engine/types.js";
+import { CoreLabel } from "../labels.js";
 
 const DEPENDENCY_FILES = new Set([
   "package_constraints.txt",
@@ -17,7 +18,7 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<RuleOutput | un
   const files = await ctx.target.files();
   const filenames = files.map((f) => f.filename.split("/").pop() ?? "");
   if (filenames.length > 0 && filenames.every((name) => DEPENDENCY_FILES.has(name))) {
-    return { effects: [{ type: "addLabels", labels: ["dependency-bump"] }] };
+    return { effects: [{ type: "addLabels", labels: [CoreLabel.DEPENDENCY_BUMP] }] };
   }
 }
 

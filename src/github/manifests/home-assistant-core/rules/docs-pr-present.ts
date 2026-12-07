@@ -5,6 +5,7 @@ import { type CheckOutcome, check } from "../../../engine/rule.js";
 import { HomeAssistantRepository } from "../../home-assistant-org.js";
 import { addsNewIntegration } from "../helpers/new-integration.js";
 import { parseFiles } from "../helpers/parse-path.js";
+import { CoreLabel } from "../labels.js";
 import { corePRTemplate } from "../pr-template.js";
 
 type HandledEvent =
@@ -16,7 +17,11 @@ type HandledEvent =
   | EventType.PULL_REQUEST_UNLABELED
   | EventType.ON_DEMAND;
 
-const RELEVANT_LABELS = new Set(["new-integration", "new-platform", "docs-missing"]);
+const RELEVANT_LABELS = new Set<string>([
+  CoreLabel.NEW_INTEGRATION,
+  CoreLabel.NEW_PLATFORM,
+  CoreLabel.DOCS_MISSING,
+]);
 
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | undefined> {
   if ("label" in ctx.event && !RELEVANT_LABELS.has(ctx.event.label)) return;
@@ -27,11 +32,11 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | 
   // Derived from the PR itself (body checkbox, file shape) plus human-applied
   // labels — never from labels other rules maintain.
   const hasNewIntegrationOrPlatform =
-    currentLabels.has("new-integration") ||
-    currentLabels.has("new-platform") ||
+    currentLabels.has(CoreLabel.NEW_INTEGRATION) ||
+    currentLabels.has(CoreLabel.NEW_PLATFORM) ||
     description.typeOfChange.checkboxes.newIntegration.ticked ||
     addsNewIntegration(await parseFiles(ctx, await ctx.target.files()));
-  const hasDocsMissingLabel = currentLabels.has("docs-missing");
+  const hasDocsMissingLabel = currentLabels.has(CoreLabel.DOCS_MISSING);
   const docsApplies = hasNewIntegrationOrPlatform || hasDocsMissingLabel;
 
   // Skip when there's no signal that docs are needed.

@@ -4,6 +4,7 @@ import { on } from "../../../engine/rule.js";
 import type { Effect, Rule, RuleOutput } from "../../../engine/types.js";
 import { addsNewIntegration } from "../helpers/new-integration.js";
 import { type ParsedPath, parseFiles } from "../helpers/parse-path.js";
+import { CoreLabel } from "../labels.js";
 
 const SMALL_PR_THRESHOLD = 30;
 
@@ -66,14 +67,14 @@ function isMetadataOnly(parsed: ParsedPath[]): boolean {
 }
 
 const RULES: { label: string; matches: (parsed: ParsedPath[]) => boolean }[] = [
-  { label: "config-flow", matches: configFlow },
-  { label: "has-tests", matches: hasTests },
-  { label: "core", matches: touchesCore },
-  { label: "new-integration", matches: addsNewIntegration },
-  { label: "new-platform", matches: addsPlatform },
-  { label: "remove-platform", matches: removesPlatform },
-  { label: "small-pr", matches: isSmall },
-  { label: "metadata-only", matches: isMetadataOnly },
+  { label: CoreLabel.CONFIG_FLOW, matches: configFlow },
+  { label: CoreLabel.HAS_TESTS, matches: hasTests },
+  { label: CoreLabel.CORE, matches: touchesCore },
+  { label: CoreLabel.NEW_INTEGRATION, matches: addsNewIntegration },
+  { label: CoreLabel.NEW_PLATFORM, matches: addsPlatform },
+  { label: CoreLabel.REMOVE_PLATFORM, matches: removesPlatform },
+  { label: CoreLabel.SMALL_PR, matches: isSmall },
+  { label: CoreLabel.METADATA_ONLY, matches: isMetadataOnly },
 ];
 
 type HandledEvent =

@@ -3,6 +3,7 @@ import type { RuleContext } from "../../../engine/model/rule-context.js";
 import { type CheckOutcome, check } from "../../../engine/rule.js";
 import { fetchIntegrationManifest, QualityScale } from "../../../helpers/integration-manifest.js";
 import { domainsFromFiles } from "../helpers/integration-domains.js";
+import { CoreLabel } from "../labels.js";
 import { corePRTemplate } from "../pr-template.js";
 
 type HandledEvent =
@@ -14,7 +15,7 @@ type HandledEvent =
   | EventType.PULL_REQUEST_REVIEW_DISMISSED
   | EventType.ON_DEMAND;
 
-const APPROVED_LABEL = "code-owner-approved";
+const APPROVED_LABEL = CoreLabel.CODE_OWNER_APPROVED;
 
 const LIST = new Intl.ListFormat("en", { type: "conjunction" });
 const MAX_NAMED = 3;
