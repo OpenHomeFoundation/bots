@@ -22,6 +22,7 @@ export interface PullRequestSeed {
   labels?: string[];
   body?: string | null;
   authorLogin?: string;
+  authorIsBot?: boolean;
   assigneeLogins?: string[];
   draft?: boolean;
   headSha?: string;
@@ -114,6 +115,11 @@ export class PullRequest {
 
   authorLogin(): Promise<string> {
     return this.coreField(this.seed.authorLogin, (pr) => pr.user?.login ?? "");
+  }
+
+  /** Whether a GitHub App opened the PR, as opposed to a user account. */
+  authorIsBot(): Promise<boolean> {
+    return this.coreField(this.seed.authorIsBot, (pr) => pr.user?.type === "Bot");
   }
 
   assigneeLogins(): Promise<string[]> {

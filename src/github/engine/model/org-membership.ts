@@ -14,6 +14,7 @@ const teamsByClient = new WeakMap<Octokit, Map<string, { members: string[]; fetc
  * Per-dispatch dedupe: in-flight team fetches and membership checks. Unlike
  * team rosters, membership is deliberately not cached across dispatches — each
  * delivery re-checks it, so a member who leaves stops counting immediately.
+ * The last answer only stands in for a lookup that failed.
  */
 export interface OrgReads {
   teams: Map<string, Promise<string[]>>;
@@ -24,7 +25,17 @@ export function createOrgReads(): OrgReads {
   return { teams: new Map(), members: new Map() };
 }
 
-/** Whether the login is an organization member; false on any failure. */
+/**
+ * Logins GitHub last confirmed as members, per client like the team rosters.
+ * Only read when a lookup fails.
+ */
+const confirmedByClient = new WeakMap<Octokit, Set<string>>();
+
+/**
+ * Whether the login is an organization member. A failed lookup answers what
+ * GitHub said last, so an outage doesn't turn a member into an outsider;
+ * false when it never answered for this login.
+ */
 export function isOrgMember(
   github: Octokit,
   org: string,
@@ -34,16 +45,27 @@ export function isOrgMember(
   const key = login.toLowerCase();
   let inflight = reads.members.get(key);
   if (!inflight) {
+    let confirmed = confirmedByClient.get(github);
+    if (!confirmed) {
+      confirmed = new Set();
+      confirmedByClient.set(github, confirmed);
+    }
+    const member = `${org}/${key}`;
     inflight = github.orgs
       .checkMembershipForUser({ org, username: login })
-      .then(() => true)
+      .then(() => {
+        confirmed.add(member);
+        return true;
+      })
       .catch((err: { status?: number }) => {
         // 404: not a member; 302: the requester may not ask about this org.
-        if (err.status !== 404 && err.status !== 302) {
-          log.warn("isOrgMember: fetch failed", { org, login, error: String(err) });
-          reads.members.delete(key);
+        if (err.status === 404 || err.status === 302) {
+          confirmed.delete(member);
+          return false;
         }
-        return false;
+        log.warn("isOrgMember: fetch failed", { org, login, error: String(err) });
+        reads.members.delete(key);
+        return confirmed.has(member);
       });
     reads.members.set(key, inflight);
   }

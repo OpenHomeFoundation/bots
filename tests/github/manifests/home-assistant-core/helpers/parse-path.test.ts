@@ -132,6 +132,10 @@ describe("ParsedPath", () => {
       "packages/pylint-home-assistant/pylint_home_assistant/checkers/foo.py",
       "mypy_plugins/enum_identity_compare.py",
       "script/hassfest/manifest.py",
+      ".github/workflows/ci.yaml",
+      ".github/workflows/lock.yml",
+      ".github/workflows/issue-triage.md",
+      ".claude/skills/integrations/SKILL.md",
     ])("detects tooling source file %s", (filename) => {
       const p = makeParsed(filename);
       expect(p.type).toBe("tooling");
@@ -148,11 +152,13 @@ describe("ParsedPath", () => {
       expect(makeParsed(filename).type).toBe("test");
     });
 
-    it("leaves generated tooling files untyped", () => {
-      const p = makeParsed(
-        "packages/pylint-home-assistant/pylint_home_assistant/generated/mdi_icons.py",
-      );
-      expect(p.type).toBeNull();
+    it.each([
+      "packages/pylint-home-assistant/pylint_home_assistant/generated/mdi_icons.py",
+      ".github/workflows/issue-triage.lock.yml",
+      ".github/workflows/actions.lock",
+      ".github/aw/actions-lock.json",
+    ])("leaves generated tooling file %s untyped", (filename) => {
+      expect(makeParsed(filename).type).toBeNull();
     });
   });
 

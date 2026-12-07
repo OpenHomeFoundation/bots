@@ -243,7 +243,18 @@ export class RuleContext<E extends EventType = EventType> {
     return data.map((pr) => ({ number: pr.number, headBranch: inRepoHeadBranch(pr) }));
   }
 
-  /** Whether the login is an organization member; false on any failure. */
+  /**
+   * Whether a member opened this PR into one of the repo's release branches.
+   * Always false on a repo that declares none.
+   */
+  async isMemberReleasePR(): Promise<boolean> {
+    const pr = this.target;
+    const branches = this.repoConfig.releaseBranches ?? [];
+    if (pr.kind !== "pull_request" || branches.length === 0) return false;
+    return branches.includes(await pr.baseRef()) && (await this.hasMember(await pr.authorLogin()));
+  }
+
+  /** Whether the login is an organization member; see {@link isOrgMember} for failed lookups. */
   hasMember(login: string): Promise<boolean> {
     return isOrgMember(this.github, this.org.name, login, this.reads.org);
   }
@@ -288,7 +299,7 @@ interface PullRequestLike {
   title?: string;
   labels?: { name: string }[];
   body?: string | null;
-  user?: { login: string } | null;
+  user?: { login: string; type?: string } | null;
   assignees?: ({ login: string } | null)[] | null;
   draft?: boolean;
   head?: { sha: string; ref?: string; repo?: { full_name: string } | null };
@@ -304,6 +315,7 @@ function seedFromPullRequestLike(pr: PullRequestLike): PullRequestSeed {
     ...(pr.labels ? { labels: pr.labels.map((l) => l.name) } : {}),
     ...(pr.body !== undefined ? { body: pr.body } : {}),
     ...(pr.user?.login ? { authorLogin: pr.user.login } : {}),
+    ...(pr.user?.type ? { authorIsBot: pr.user.type === "Bot" } : {}),
     ...(pr.assignees
       ? { assigneeLogins: pr.assignees.flatMap((a) => (a?.login ? [a.login] : [])) }
       : {}),

@@ -26,7 +26,6 @@ import {
 import type { RepoManifest } from "../types.js";
 import { coreForbiddenFiles } from "./forbidden-files.js";
 import { domainsFromFiles } from "./helpers/integration-domains.js";
-import { isReleasePR } from "./helpers/release-pr.js";
 import { coreIssueContext } from "./issue-context.js";
 import { changeType } from "./rules/change-type.js";
 import { configFlowTests } from "./rules/config-flow-tests.js";
@@ -59,6 +58,7 @@ export const homeAssistantCore: RepoManifest = {
   slug: HomeAssistantRepository.CORE,
   aliases: ["justanotherariel/hass_core"], // TODO: remove alias and alias functionality
   dashboard: true,
+  releaseBranches: ["rc", "master"],
   integrationPath: componentCodeowners,
   rules: [
     // Integrations
@@ -93,7 +93,6 @@ export const homeAssistantCore: RepoManifest = {
     prTemplate({
       sections: ["Proposed change", "Type of change", "Checklist"],
       requireContent: ["Proposed change"],
-      skip: async (pr) => ((await isReleasePR(pr)) ? "Not checked on release PRs." : undefined),
     }),
     changeType,
     fileShape,

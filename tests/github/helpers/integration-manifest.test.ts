@@ -26,11 +26,15 @@ describe("fetchIntegrationManifest", () => {
   });
 
   it("parses the manifest off dev", async () => {
-    mockFetch({ hue: HUE });
+    const fetch = mockFetch({ hue: HUE });
     expect(await fetchIntegrationManifest("hue")).toMatchObject({
       domain: "hue",
       quality_scale: "platinum",
     });
+    expect(fetch).toHaveBeenCalledWith(
+      "https://raw.githubusercontent.com/home-assistant/core/dev/homeassistant/components/hue/manifest.json",
+      expect.anything(),
+    );
   });
 
   it("never fetches for anything that is not a domain", async () => {
@@ -100,5 +104,19 @@ describe("fetchIntegrationManifest", () => {
     const fetch = mockFetch({ hue: HUE });
     expect(await fetchIntegrationManifest("hue")).toMatchObject({ domain: "hue" });
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the last good manifest when dev answers with an error", async () => {
+    expectLoggedErrors(); // the transient-failure warn is the path under test
+    vi.useFakeTimers();
+    mockFetch({ hue: HUE });
+    await fetchIntegrationManifest("hue");
+    vi.advanceTimersByTime(6 * 60 * 60 * 1000 + 1000);
+
+    const fetch = vi.fn(async () => ({ ok: false, status: 503 }) as Response);
+    vi.stubGlobal("fetch", fetch);
+    expect(await fetchIntegrationManifest("hue")).toMatchObject({ domain: "hue" });
+    await fetchIntegrationManifest("hue");
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 });

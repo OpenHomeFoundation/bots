@@ -76,6 +76,9 @@ type Endpoint = Mock<(params: Record<string, unknown>) => Promise<EndpointResult
  * the code sent (reconstructed from path + query + body).
  */
 export interface FakeEndpoints {
+  apps: {
+    listReposAccessibleToInstallation: Endpoint;
+  };
   issues: {
     createComment: Endpoint;
     updateComment: Endpoint;
@@ -148,6 +151,14 @@ interface Route {
 }
 
 const ROUTES: Route[] = [
+  // --- Installation ---
+  {
+    method: "GET",
+    regex: /^\/installation\/repositories$/,
+    keys: [],
+    endpoint: (g) => g.apps.listReposAccessibleToInstallation,
+  },
+
   // --- Pull requests ---
   {
     method: "GET",
@@ -334,6 +345,11 @@ export function createFakeGitHub(world: FakeWorld = {}): FakeGitHub {
   const comments: StoredComment[] = [];
 
   const endpoints: FakeEndpoints = {
+    apps: {
+      listReposAccessibleToInstallation: endpointFn(async () => ({
+        data: { total_count: 0, repositories: [] },
+      })),
+    },
     issues: {
       createComment: endpointFn(async (params) => {
         const p = params as { owner: string; repo: string; issue_number: number; body: string };
@@ -475,7 +491,10 @@ export function createFakeGitHub(world: FakeWorld = {}): FakeGitHub {
           response?.data ?? { message: message ?? `fake GitHub: ${method} ${url.pathname}` },
         );
       }
-      return toResponse(result?.status ?? 200, result?.data ?? {}, result?.headers);
+      const response = toResponse(result?.status ?? 200, result?.data ?? {}, result?.headers);
+      // Pagination reads the URL back off the response; a constructed Response has none.
+      Object.defineProperty(response, "url", { value: url.href });
+      return response;
     }
 
     throw new Error(`fake GitHub: unstubbed route ${method} ${url.pathname}`);

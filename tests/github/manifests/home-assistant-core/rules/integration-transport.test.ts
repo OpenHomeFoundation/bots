@@ -179,11 +179,8 @@ describe("integration-transport", () => {
       const path = "homeassistant/components/mydevice/manifest.json";
       const { context, github } = prWithHead(
         [
+          added("homeassistant/components/mydevice/__init__.py"),
           // A hunk, not the whole file: not parseable as JSON.
-          {
-            ...added("homeassistant/components/mydevice/__init__.py"),
-            status: "modified",
-          },
           {
             filename: path,
             status: "modified",
@@ -244,6 +241,25 @@ describe("integration-transport", () => {
       expect(await runRule(integrationTransport, context)).toBeUndefined();
     });
 
+    it("ignores a ticked new-integration box when the PR adds no integration", async () => {
+      const path = "homeassistant/components/hue/manifest.json";
+      const github = createFakeGitHub({
+        contents: {
+          [path]: JSON.stringify({ domain: "hue", name: "hue", dependencies: ["usb"] }),
+        },
+      });
+      const context = createMockContext({
+        eventType: EventType.PULL_REQUEST_OPENED,
+        payload: { pull_request: { body: NEW_INTEGRATION_BODY } },
+        github,
+      });
+      mockPRFiles(context, [
+        { filename: "homeassistant/components/hue/light.py", status: "modified" },
+      ]);
+
+      expect(await runRule(integrationTransport, context)).toBeUndefined();
+    });
+
     it("runs on a PR whose file shape adds an integration", async () => {
       const context = createMockContext({ eventType: EventType.PULL_REQUEST_SYNCHRONIZE });
       mockPRFiles(context, [
@@ -253,19 +269,6 @@ describe("integration-transport", () => {
 
       const result = await runRule(integrationTransport, context);
       expect(result?.labels).toEqual(["transport: serial"]);
-    });
-
-    it("ignores label events for other labels", async () => {
-      const context = createMockContext({
-        eventType: EventType.PULL_REQUEST_LABELED,
-        payload: {
-          label: { name: "bugfix" },
-          pull_request: { body: NEW_INTEGRATION_BODY, labels: [{ name: "bugfix" }] },
-        },
-      });
-      mockPRFiles(context, [manifest("mydevice", { dependencies: ["usb"] })]);
-
-      expect(await runRule(integrationTransport, context)).toBeUndefined();
     });
 
     it("emits nothing when no transport is used", async () => {
