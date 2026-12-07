@@ -10,8 +10,6 @@ export interface StaleItem {
 export interface SweepContext {
   github: Octokit;
   repo: { owner: string; name: string; fullName: string };
-  /** The repository's `releaseBranches`; empty when it declares none. */
-  releaseBranches: readonly string[];
 }
 
 /**

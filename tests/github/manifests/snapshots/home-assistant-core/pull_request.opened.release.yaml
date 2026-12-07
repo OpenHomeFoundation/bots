@@ -1,2 +1,9 @@
-statuses: []
-effects: []
+statuses:
+  - id: merge-conflict
+    title: Merge conflicts
+    status: pass
+    message: No merge conflicts.
+effects:
+  - type: removeLabels
+    labels:
+      - merge-conflict

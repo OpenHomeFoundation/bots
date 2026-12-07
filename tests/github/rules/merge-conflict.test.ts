@@ -21,6 +21,44 @@ describe("merge-conflict", () => {
     expect(result?.effects).toEqual([{ type: "addLabels", labels: ["merge-conflict"] }]);
   });
 
+  describe("on a pull request into a release branch", () => {
+    function conflicting(opts: { member: boolean }) {
+      const github = createFakeGitHub({ members: opts.member ? ["testuser"] : [] });
+      github.pulls.get.mockResolvedValue({ data: { mergeable_state: "dirty" } });
+      return createMockContext({
+        eventType: EventType.PULL_REQUEST_OPENED,
+        github,
+        registry: {
+          repositories: {
+            "home-assistant/core": {
+              rules: [mergeConflict],
+              commands: [],
+              releaseBranches: ["rc", "master"],
+            },
+          },
+        },
+        payload: {
+          pull_request: { user: { login: "testuser", type: "User" }, base: { ref: "rc" } },
+        },
+      });
+    }
+
+    it("runs on a member's release PR", () => {
+      expect(mergeConflict.allowReleasePRs).toBe(true);
+    });
+
+    it("only warns a member about the conflict, and still labels it", async () => {
+      const result = await runRule(mergeConflict, conflicting({ member: true }));
+      expect(result?.section).toMatchObject({ id: "merge-conflict", status: "warn" });
+      expect(result?.effects).toEqual([{ type: "addLabels", labels: ["merge-conflict"] }]);
+    });
+
+    it("fails anyone else's", async () => {
+      const result = await runRule(mergeConflict, conflicting({ member: false }));
+      expect(result?.section).toMatchObject({ id: "merge-conflict", status: "fail" });
+    });
+  });
+
   it("emits a pass dashboard row when the PR is clean", async () => {
     const github = createFakeGitHub();
     github.pulls.get.mockResolvedValue({ data: { mergeable_state: "clean" } });

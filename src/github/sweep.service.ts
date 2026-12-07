@@ -76,8 +76,7 @@ export class SweepService implements OnModuleInit {
 
   /** Returns what is left of the run's evaluation budget. */
   private async runRepository(sweep: Sweep, repo: Repo, budget: number): Promise<number> {
-    const { releaseBranches = [] } = resolveRepo(this.registry, repo);
-    const stale = await sweep.stale({ github: this.octokit, repo, releaseBranches });
+    const stale = await sweep.stale({ github: this.octokit, repo });
     const items = [...new Map(stale.map((item) => [item.number, item])).values()];
     const evaluated = items.slice(0, budget);
     for (const item of evaluated) await this.evaluate(sweep, repo, item);

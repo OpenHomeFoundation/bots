@@ -33,8 +33,10 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | 
   }
 
   const isDirty = mergeableState === "dirty";
+  // A failing row would draft the release.
+  const conflict = isDirty && (await ctx.isMemberReleasePR()) ? "warn" : "fail";
   return {
-    status: isDirty ? "fail" : "pass",
+    status: isDirty ? conflict : "pass",
     message: isDirty ? "Branch has merge conflicts with the base." : "No merge conflicts.",
     effects: [{ type: isDirty ? "addLabels" : "removeLabels", labels: [MERGE_CONFLICT_LABEL] }],
   };
@@ -50,5 +52,6 @@ export const mergeConflict = check({
     EventType.PULL_REQUEST_SYNCHRONIZE,
     EventType.ON_DEMAND,
   ],
+  allowReleasePRs: true,
   evaluate,
 });
