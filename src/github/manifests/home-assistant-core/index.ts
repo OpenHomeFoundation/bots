@@ -37,6 +37,7 @@ import { issueContext } from "./rules/issue-context.js";
 import { issueLinks } from "./rules/issue-links.js";
 import { newIntegrationValidation } from "./rules/new-integration-validation.js";
 import { newPlatformValidation } from "./rules/new-platform-validation.js";
+import { noNewIntegrations } from "./rules/no-new-integrations.js";
 import { platinumApproval } from "./rules/platinum-approval.js";
 import { qualityScale } from "./rules/quality-scale.js";
 import { title } from "./rules/title.js";
@@ -64,6 +65,7 @@ export const homeAssistantCore: RepoManifest = {
     setIntegration({ domains }),
     integrationTopRank,
     qualityScale({ domains }),
+    noNewIntegrations,
     newIntegrationValidation,
     newPlatformValidation,
     configFlowTests,
