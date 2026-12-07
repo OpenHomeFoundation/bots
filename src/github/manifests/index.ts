@@ -3,7 +3,7 @@ import { esphomeOrg } from "./esphome-org.js";
 import { homeAssistantBrands } from "./home-assistant-brands.js";
 import { homeAssistantContributors } from "./home-assistant-contributors.js";
 import { homeAssistantCore } from "./home-assistant-core/index.js";
-import { homeAssistantFrontend } from "./home-assistant-frontend.js";
+import { homeAssistantFrontend } from "./home-assistant-frontend/index.js";
 import { homeAssistantIo } from "./home-assistant-io/index.js";
 import { homeAssistantOrg } from "./home-assistant-org.js";
 import { homeAssistantSupervisor } from "./home-assistant-supervisor/index.js";

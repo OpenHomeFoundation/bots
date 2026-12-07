@@ -1,12 +1,13 @@
-import { ignore, unignore } from "../commands/ignore.js";
-import { update } from "../commands/update.js";
-import { blockingLabels } from "../rules/blocking-labels.js";
+import { ignore, unignore } from "../../commands/ignore.js";
+import { update } from "../../commands/update.js";
+import { blockingLabels } from "../../rules/blocking-labels.js";
 import {
   HomeAssistantRepository,
   homeAssistantLinkRules,
   homeAssistantOrgRules,
-} from "./home-assistant-org.js";
-import type { RepoManifest } from "./types.js";
+} from "../home-assistant-org.js";
+import type { RepoManifest } from "../types.js";
+import { FrontendLabel } from "./labels.js";
 
 export const homeAssistantFrontend: RepoManifest = {
   slug: HomeAssistantRepository.FRONTEND,
@@ -18,7 +19,7 @@ export const homeAssistantFrontend: RepoManifest = {
 
     // Classification & process
     blockingLabels({
-      "wait for backend": { message: "This PR is awaiting changes to the backend" },
+      [FrontendLabel.WAIT_FOR_BACKEND]: { message: "This PR is awaiting changes to the backend" },
     }),
 
     // Org-wide
