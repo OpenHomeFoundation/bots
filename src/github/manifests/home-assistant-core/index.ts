@@ -27,6 +27,7 @@ import type { RepoManifest } from "../types.js";
 import { coreForbiddenFiles } from "./forbidden-files.js";
 import { domainsFromFiles } from "./helpers/integration-domains.js";
 import { coreIssueContext } from "./issue-context.js";
+import { corePRTemplate } from "./pr-template.js";
 import { changeType } from "./rules/change-type.js";
 import { configFlowTests } from "./rules/config-flow-tests.js";
 import { dependencyBump } from "./rules/dependency-bump.js";
@@ -91,8 +92,8 @@ export const homeAssistantCore: RepoManifest = {
 
     // Classification & process
     prTemplate({
-      sections: ["Proposed change", "Type of change", "Checklist"],
-      requireContent: ["Proposed change"],
+      template: corePRTemplate,
+      requireContent: [corePRTemplate.sections.proposedChange],
     }),
     changeType,
     fileShape,
