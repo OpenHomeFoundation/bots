@@ -254,7 +254,7 @@ export class RuleContext<E extends EventType = EventType> {
     return branches.includes(await pr.baseRef()) && (await this.hasMember(await pr.authorLogin()));
   }
 
-  /** Whether the login is an organization member; false on any failure. */
+  /** Whether the login is an organization member; see {@link isOrgMember} for failed lookups. */
   hasMember(login: string): Promise<boolean> {
     return isOrgMember(this.github, this.org.name, login, this.reads.org);
   }
