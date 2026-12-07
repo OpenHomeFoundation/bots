@@ -19,6 +19,7 @@ import {
 } from "../home-assistant-org.js";
 import type { RepoManifest } from "../types.js";
 import { domainsFromFiles } from "./integration-domains.js";
+import { IoLabel } from "./labels.js";
 import { branchLabels } from "./rules/branch-labels.js";
 import { docsTargetBranch } from "./rules/docs-target-branch.js";
 import { integrationType } from "./rules/integration-type.js";
@@ -28,7 +29,7 @@ import { setDocumentationSection } from "./rules/set-documentation-section.js";
 const integrationDocPath = (domain: string) => `source/_integrations/${domain}.markdown`;
 const domains = integrationDomains(domainsFromFiles);
 
-const MANAGEABLE_LABELS = ["needs-more-information"];
+const MANAGEABLE_LABELS = [IoLabel.NEEDS_MORE_INFORMATION];
 
 export const homeAssistantIo: RepoManifest = {
   slug: HomeAssistantRepository.HOME_ASSISTANT_IO,

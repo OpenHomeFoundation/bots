@@ -4,6 +4,7 @@ import { on } from "../../../engine/rule.js";
 import type { Rule, RuleOutput } from "../../../engine/types.js";
 import { isNonIntegrationLabelEvent } from "../../../helpers/integration-domains.js";
 import { fetchIntegrationManifest } from "../../../helpers/integration-manifest.js";
+import { IoLabel } from "../labels.js";
 
 type HandledEvent =
   | EventType.PULL_REQUEST_OPENED
@@ -14,7 +15,7 @@ type HandledEvent =
 
 // A virtual integration is a brand pointing at the integration that supports
 // it, so its page needs far less documentation than the rest.
-const VIRTUAL = "virtual";
+const LABEL = IoLabel.VIRTUAL;
 
 export function integrationType(config: {
   /** Integration domains the item is about — repo policy, injected by the manifest. */
@@ -26,11 +27,11 @@ export function integrationType(config: {
     const manifests = await Promise.all(
       (await config.domains(ctx)).map((d) => fetchIntegrationManifest(d)),
     );
-    if (manifests.some((m) => m?.integration_type === VIRTUAL)) {
-      return { effects: [{ type: "addLabels", labels: [VIRTUAL] }] };
+    if (manifests.some((m) => m?.integration_type === "virtual")) {
+      return { effects: [{ type: "addLabels", labels: [LABEL] }] };
     }
-    if ((await ctx.target.labels()).includes(VIRTUAL)) {
-      return { effects: [{ type: "removeLabels", labels: [VIRTUAL] }] };
+    if ((await ctx.target.labels()).includes(LABEL)) {
+      return { effects: [{ type: "removeLabels", labels: [LABEL] }] };
     }
   }
 

@@ -4,6 +4,7 @@ import { on } from "../../../engine/rule.js";
 import type { Rule, RuleOutput } from "../../../engine/types.js";
 import { isNonIntegrationLabelEvent } from "../../../helpers/integration-domains.js";
 import { fetchIntegrationManifest, QualityScale } from "../../../helpers/integration-manifest.js";
+import { IoLabel } from "../labels.js";
 
 type HandledEvent =
   | EventType.PULL_REQUEST_OPENED
@@ -14,7 +15,7 @@ type HandledEvent =
 
 // Internal integrations need less documentation than the rest, so reviewers
 // hold their pages to a smaller checklist.
-const LABEL = "internal";
+const LABEL = IoLabel.INTERNAL;
 
 export function qualityScale(config: {
   /** Integration domains the item is about — repo policy, injected by the manifest. */
