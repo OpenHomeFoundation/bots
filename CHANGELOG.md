@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.12.0](https://github.com/OpenHomeFoundation/bots/compare/v0.11.0...v0.12.0) (2026-12-07)
+
+
+### ✨ New features
+
+* **core:** fail new-integration PRs that change files outside the integration ([#103](https://github.com/OpenHomeFoundation/bots/issues/103)) ([b37732b](https://github.com/OpenHomeFoundation/bots/commit/b37732b8367089bf2103f0939db91fe3da6fd071))
+* **core:** read integration issue context from core ([#154](https://github.com/OpenHomeFoundation/bots/issues/154)) ([fcc6d30](https://github.com/OpenHomeFoundation/bots/commit/fcc6d302a31ed0303543b93bd327f93075aa08c1))
+* **github:** run only opted-in rules on member release PRs ([#206](https://github.com/OpenHomeFoundation/bots/issues/206)) ([b7a1809](https://github.com/OpenHomeFoundation/bots/commit/b7a180959c3752a4d256965a924cbd04a8c6cac3))
+* **github:** sweep hourly for unnoticed merge conflicts ([#197](https://github.com/OpenHomeFoundation/bots/issues/197)) ([d68fcef](https://github.com/OpenHomeFoundation/bots/commit/d68fcef932335c653afe62742c3b67984420449b))
+
+
+### 🐛 Bug fixes
+
+* **cla:** require the PR opener to have signed ([#205](https://github.com/OpenHomeFoundation/bots/issues/205)) ([274d1e9](https://github.com/OpenHomeFoundation/bots/commit/274d1e97006711145cf38372eccd17d1f42b88fc))
+* **core:** count deletions towards the small-pr threshold ([#203](https://github.com/OpenHomeFoundation/bots/issues/203)) ([9fa9737](https://github.com/OpenHomeFoundation/bots/commit/9fa9737fe5597804310a968c2add49688bbcc844))
+* **core:** count dot-folders towards the small-pr threshold ([#199](https://github.com/OpenHomeFoundation/bots/issues/199)) ([5d1f116](https://github.com/OpenHomeFoundation/bots/commit/5d1f1161f2e4b9137b939309afed3b667ea90643))
+* **core:** judge new-integration PRs by the files they add ([#209](https://github.com/OpenHomeFoundation/bots/issues/209)) ([6eee8b6](https://github.com/OpenHomeFoundation/bots/commit/6eee8b60241acd3627a50b47f61a25f5c24df8aa))
+* **github:** keep the last membership answer when a lookup fails ([#210](https://github.com/OpenHomeFoundation/bots/issues/210)) ([39ca2cf](https://github.com/OpenHomeFoundation/bots/commit/39ca2cf0eaf4a9f25a5bbf4230278502b72b7e90))
+* **github:** leave unsettled merge state alone in sweeps ([#200](https://github.com/OpenHomeFoundation/bots/issues/200)) ([969ea2c](https://github.com/OpenHomeFoundation/bots/commit/969ea2c5f7ca500d9d0c06e57bbc73e1308237d7))
+* **github:** only warn about merge conflicts on release PRs ([#211](https://github.com/OpenHomeFoundation/bots/issues/211)) ([22065b6](https://github.com/OpenHomeFoundation/bots/commit/22065b691957ef27433755f9c95eb75ec84721a5))
+
+
+### 🧰 Maintenance
+
+* **core:** fix the subpackage test after the outside-files check ([#201](https://github.com/OpenHomeFoundation/bots/issues/201)) ([de73cc5](https://github.com/OpenHomeFoundation/bots/commit/de73cc5808e8d2b49033ae1ac1797f2970b76a08))
+* **deps:** update all non-major dependencies ([#208](https://github.com/OpenHomeFoundation/bots/issues/208)) ([f386772](https://github.com/OpenHomeFoundation/bots/commit/f38677289cd051abe17201ecd3d26c72bbda4e5d))
+* **deps:** update node.js to 454d0b0 ([#207](https://github.com/OpenHomeFoundation/bots/issues/207)) ([314ce4b](https://github.com/OpenHomeFoundation/bots/commit/314ce4b6d53ad202938966ae3eece4636351a679))
+
 ## [0.11.0](https://github.com/OpenHomeFoundation/bots/compare/v0.10.0...v0.11.0) (2026-11-30)
 
 
