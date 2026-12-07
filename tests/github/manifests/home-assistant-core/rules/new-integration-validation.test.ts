@@ -27,14 +27,17 @@ function makeFile(filename: string, status = "added", patch?: string) {
 }
 
 describe("new-integration-validation", () => {
-  it("skips when PR has no new-integration label", async () => {
+  it("skips a PR labelled new-integration that adds no integration", async () => {
     const context = createMockContext({
       eventType: EventType.ON_DEMAND,
       payload: {
-        label: { name: "bugfix" },
-        pull_request: { head: { sha: "abc123" }, labels: [{ name: "bugfix" }] },
+        pull_request: { head: { sha: "abc123" }, labels: [{ name: "new-integration" }] },
       },
     });
+    mockPRFiles(context, [
+      makeFile("homeassistant/components/hue/light.py", "modified"),
+      makeFile("tests/components/hue/test_light.py", "modified"),
+    ]);
 
     const result = await runRule(newIntegrationValidation, context);
     expect(result?.section).toMatchObject({
@@ -651,14 +654,12 @@ describe("new-integration-validation", () => {
     });
   });
 
-  it("listens to PR state and label events plus on_demand", () => {
+  it("listens to PR state events plus on_demand", () => {
     expect(Object.keys(newIntegrationValidation.events).sort()).toEqual(
       [
         EventType.PULL_REQUEST_OPENED,
         EventType.PULL_REQUEST_REOPENED,
         EventType.PULL_REQUEST_EDITED,
-        EventType.PULL_REQUEST_LABELED,
-        EventType.PULL_REQUEST_UNLABELED,
         EventType.PULL_REQUEST_SYNCHRONIZE,
         EventType.ON_DEMAND,
       ].sort(),

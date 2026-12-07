@@ -147,19 +147,18 @@ describe("new-platform-validation", () => {
     expect(result?.section).toMatchObject({ id: "new-platform-validation", status: "skip" });
   });
 
-  it("skips new-integration PRs", async () => {
+  it("checks a PR labelled new-integration that adds no integration", async () => {
     const context = prContext(["new-integration"]);
     mockPRFiles(context, [
-      makeFile("homeassistant/components/mydevice/__init__.py"),
-      makeFile("homeassistant/components/mydevice/sensor.py"),
-      makeFile("homeassistant/components/mydevice/light.py"),
+      makeFile("homeassistant/components/hue/sensor.py"),
+      makeFile("homeassistant/components/hue/switch.py"),
     ]);
 
     const result = await runRule(newPlatformValidation, context);
-    expect(result?.section).toMatchObject({ id: "new-platform-validation", status: "skip" });
+    expect(result?.section).toMatchObject({ id: "new-platform-validation", status: "fail" });
   });
 
-  it("skips new integrations detected from an added __init__.py", async () => {
+  it("skips PRs that add an integration", async () => {
     const context = prContext();
     mockPRFiles(context, [
       makeFile("homeassistant/components/mydevice/__init__.py"),
@@ -169,22 +168,5 @@ describe("new-platform-validation", () => {
 
     const result = await runRule(newPlatformValidation, context);
     expect(result?.section?.status).toBe("skip");
-  });
-
-  it("ignores labels other than new-integration", async () => {
-    const context = createMockContext({
-      eventType: EventType.PULL_REQUEST_LABELED,
-      payload: {
-        label: { name: "bugfix" },
-        pull_request: { head: { sha: "abc123" }, labels: [{ name: "bugfix" }] },
-      },
-    });
-    mockPRFiles(context, [
-      makeFile("homeassistant/components/hue/sensor.py"),
-      makeFile("homeassistant/components/hue/switch.py"),
-    ]);
-
-    const result = await runRule(newPlatformValidation, context);
-    expect(result?.section).toBeUndefined();
   });
 });

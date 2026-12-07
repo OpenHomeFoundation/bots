@@ -2,8 +2,7 @@ import { EventType } from "../../../engine/event.js";
 import type { RuleContext } from "../../../engine/model/rule-context.js";
 import { type CheckOutcome, check } from "../../../engine/rule.js";
 import { addedActions } from "../helpers/actions.js";
-import { NEW_INTEGRATION_LABEL } from "../helpers/change-type.js";
-import { isNewIntegrationPR } from "../helpers/new-integration.js";
+import { addsNewIntegration } from "../helpers/new-integration.js";
 import { parseFiles } from "../helpers/parse-path.js";
 
 const REVIEW_PROCESS_URL =
@@ -13,18 +12,14 @@ type HandledEvent =
   | EventType.PULL_REQUEST_OPENED
   | EventType.PULL_REQUEST_REOPENED
   | EventType.PULL_REQUEST_EDITED
-  | EventType.PULL_REQUEST_LABELED
-  | EventType.PULL_REQUEST_UNLABELED
   | EventType.PULL_REQUEST_SYNCHRONIZE
   | EventType.ON_DEMAND;
 
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | undefined> {
-  // Only the new-integration label flips whether this check applies.
-  if ("label" in ctx.event && ctx.event.label !== NEW_INTEGRATION_LABEL) return;
   const parsed = await parseFiles(ctx, await ctx.target.files());
 
   // A new integration's platform count is enforced by new-integration-validation.
-  if (await isNewIntegrationPR(ctx, parsed)) {
+  if (addsNewIntegration(parsed)) {
     return {
       status: "skip",
       message: "New-integration PRs are checked by new integration validation.",
@@ -82,8 +77,6 @@ export const newPlatformValidation = check({
     EventType.PULL_REQUEST_OPENED,
     EventType.PULL_REQUEST_REOPENED,
     EventType.PULL_REQUEST_EDITED,
-    EventType.PULL_REQUEST_LABELED,
-    EventType.PULL_REQUEST_UNLABELED,
     EventType.PULL_REQUEST_SYNCHRONIZE,
     EventType.ON_DEMAND,
   ],

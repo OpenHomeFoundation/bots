@@ -2,13 +2,12 @@ import { EventType } from "../../../engine/event.js";
 import type { RuleContext } from "../../../engine/model/rule-context.js";
 import { on } from "../../../engine/rule.js";
 import type { Rule, RuleOutput } from "../../../engine/types.js";
-import { NEW_INTEGRATION_LABEL } from "../helpers/change-type.js";
 import { domainsFromFiles } from "../helpers/integration-domains.js";
 import {
   fetchResultingIntegrationManifest,
   manifestDependencies,
 } from "../helpers/integration-manifest.js";
-import { isNewIntegrationPR } from "../helpers/new-integration.js";
+import { addsNewIntegration } from "../helpers/new-integration.js";
 import { parseFiles } from "../helpers/parse-path.js";
 
 const TRANSPORT_LABEL_PREFIX = "transport: ";
@@ -49,15 +48,12 @@ type HandledEvent =
   | EventType.PULL_REQUEST_OPENED
   | EventType.PULL_REQUEST_REOPENED
   | EventType.PULL_REQUEST_EDITED
-  | EventType.PULL_REQUEST_LABELED
   | EventType.PULL_REQUEST_SYNCHRONIZE
   | EventType.ON_DEMAND;
 
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<RuleOutput | undefined> {
-  if ("label" in ctx.event && ctx.event.label !== NEW_INTEGRATION_LABEL) return;
-
   const files = await ctx.target.files();
-  if (!(await isNewIntegrationPR(ctx, await parseFiles(ctx, files)))) return;
+  if (!addsNewIntegration(await parseFiles(ctx, files))) return;
 
   const dependencies = new Set<string>();
   for (const domain of domainsFromFiles(files)) {
@@ -94,7 +90,6 @@ export const integrationTransport: Rule = {
       EventType.PULL_REQUEST_OPENED,
       EventType.PULL_REQUEST_REOPENED,
       EventType.PULL_REQUEST_EDITED,
-      EventType.PULL_REQUEST_LABELED,
       EventType.PULL_REQUEST_SYNCHRONIZE,
       EventType.ON_DEMAND,
     ],
