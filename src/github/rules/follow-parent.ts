@@ -2,6 +2,7 @@ import { EventType } from "../engine/event.js";
 import type { RuleContext } from "../engine/model/rule-context.js";
 import { on } from "../engine/rule.js";
 import type { Effect, Rule, RuleOutput } from "../engine/types.js";
+import { SharedLabel } from "../labels.js";
 import { linkedPRs, nameOf, type PrLinks } from "./linked-prs.js";
 
 type HandledEvent =
@@ -44,9 +45,9 @@ export function followParent(links: PrLinks): Rule {
     if (parents.length === 0 && Object.keys(seen).length === 0) return undefined;
 
     const effects: Effect[] = [];
-    if (parents.length > 0) effects.push({ type: "addLabels", labels: ["has-parent"] });
+    if (parents.length > 0) effects.push({ type: "addLabels", labels: [SharedLabel.HAS_PARENT] });
     if (parents.some((p) => p.state === "merged")) {
-      effects.push({ type: "addLabels", labels: ["parent-merged"] });
+      effects.push({ type: "addLabels", labels: [SharedLabel.PARENT_MERGED] });
     }
 
     if (parents.length === 1) {

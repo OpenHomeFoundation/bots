@@ -3,15 +3,9 @@ import { EventType } from "../github/engine/event.js";
 import type { RuleContext } from "../github/engine/model/rule-context.js";
 import { type CheckOutcome, on } from "../github/engine/rule.js";
 import type { Effect, Rule, RuleOutput } from "../github/engine/types.js";
+import { SharedLabel } from "../github/labels.js";
 import { codeSpan } from "../util/markdown.js";
 import { type ClaStore, postgresClaStore } from "./store.js";
-
-export const CLA_NEEDED_LABEL = "cla-needed";
-export const CLA_ERROR_LABEL = "cla-error";
-export const CLA_RECHECK_LABEL = "cla-recheck";
-
-/** The legacy bot labelled signed PRs; stripped so it can't contradict `cla-needed`. */
-const LEGACY_CLA_SIGNED_LABEL = "cla-signed";
 
 // Bot accounts that are not masked as bots: the email on their commits and,
 // where GitHub links that email to an account, its login.
@@ -106,10 +100,10 @@ export function claCheck(getStore: (env: Env) => ClaStore | undefined): Rule {
     const store = getStore(ctx.env);
     if (!store) return;
 
-    const effects: Effect[] = [{ type: "removeLabels", labels: [LEGACY_CLA_SIGNED_LABEL] }];
+    const effects: Effect[] = [{ type: "removeLabels", labels: [SharedLabel.CLA_SIGNED] }];
     if ("label" in ctx.event) {
-      if (ctx.event.label !== CLA_RECHECK_LABEL) return;
-      effects.push({ type: "removeLabels", labels: [CLA_RECHECK_LABEL] });
+      if (ctx.event.label !== SharedLabel.CLA_RECHECK) return;
+      effects.push({ type: "removeLabels", labels: [SharedLabel.CLA_RECHECK] });
     }
 
     const commits = await ctx.target.commits();
@@ -146,7 +140,7 @@ export function claCheck(getStore: (env: Env) => ClaStore | undefined): Rule {
           marker: CLA_UNLINKED_COMMENT_MARKER,
           body: unlinkedCommitsComment(await ctx.target.authorLogin(), commitList),
         },
-        effects: [...effects, { type: "addLabels", labels: [CLA_ERROR_LABEL] }],
+        effects: [...effects, { type: "addLabels", labels: [SharedLabel.CLA_ERROR] }],
       };
     }
 
@@ -184,11 +178,11 @@ export function claCheck(getStore: (env: Env) => ClaStore | undefined): Rule {
           `${who} — please [sign our Contributor License Agreement](${signLink(ctx)}). ` +
           `We can review and accept this pull request once its opener and every commit author ` +
           `have signed.`,
-        effects: [...effects, { type: "addLabels", labels: [CLA_NEEDED_LABEL] }],
+        effects: [...effects, { type: "addLabels", labels: [SharedLabel.CLA_NEEDED] }],
       };
     }
 
-    effects.push({ type: "removeLabels", labels: [CLA_NEEDED_LABEL, CLA_ERROR_LABEL] });
+    effects.push({ type: "removeLabels", labels: [SharedLabel.CLA_NEEDED, SharedLabel.CLA_ERROR] });
     const message =
       shasByLogin.size === 0
         ? "Everyone involved is a bot — nothing to sign."

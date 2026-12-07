@@ -6,6 +6,7 @@ import type { RuleContext } from "../engine/model/rule-context.js";
 import { on } from "../engine/rule.js";
 import type { Rule, RuleOutput } from "../engine/types.js";
 import { extractForumLinks } from "../helpers/ha-links.js";
+import { SharedLabel } from "../labels.js";
 
 const WTH_CATEGORY_IDS = [56, 61];
 
@@ -25,7 +26,7 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<RuleOutput | un
       }
       const categoryId = parsed.data.category_id;
       if (categoryId && WTH_CATEGORY_IDS.includes(categoryId)) {
-        return { effects: [{ type: "addLabels", labels: ["WTH"] }] };
+        return { effects: [{ type: "addLabels", labels: [SharedLabel.WTH] }] };
       }
     } catch (err) {
       log.warn("wth: forum fetch failed", { link, error: String(err) });
