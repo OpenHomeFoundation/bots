@@ -3,7 +3,7 @@
   "version": "0.11.0",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.23.0",
+  "packageManager": "pnpm@12.26.0",
   "engines": {
     "node": ">=26"
   },
@@ -53,8 +53,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@aws-sdk/client-dynamodb": "3.1178.0",
-    "@biomejs/biome": "2.6.9",
+    "@aws-sdk/client-dynamodb": "3.1184.0",
+    "@biomejs/biome": "2.6.10",
     "@nestjs/cli": "12.0.15",
     "@nestjs/testing": "12.6.3",
     "@swc/cli": "0.8.2",
@@ -67,7 +67,7 @@
     "@vitest/coverage-v8": "5.1.2",
     "chokidar": "6.0.0",
     "husky": "9.1.7",
-    "lint-staged": "17.6.2",
+    "lint-staged": "17.6.3",
     "supertest": "7.3.2",
     "typescript": "6.0.3",
     "unplugin-swc": "2.0.0",

@@ -4,7 +4,7 @@
 
 [tools]
 node = "26"
-pnpm = "12.23.0" # keep in sync with package.json's packageManager
+pnpm = "12.26.0" # keep in sync with package.json's packageManager
 
 [env]
 # Loaded into every task's environment when present; missing file is ignored.
