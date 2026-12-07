@@ -3,23 +3,27 @@ import { EventType } from "../../../engine/event.js";
 import type { RuleContext } from "../../../engine/model/rule-context.js";
 import { type CheckOutcome, check } from "../../../engine/rule.js";
 import type { Effect } from "../../../engine/types.js";
+import { SupervisorLabel } from "../labels.js";
 
 // Matches the Supervisor PR template checkboxes:
 // https://github.com/home-assistant/supervisor/blob/main/.github/PULL_REQUEST_TEMPLATE.md
 const BODY_MATCHES: { description: string; label: string }[] = [
-  { description: "Dependency upgrade", label: "dependencies" },
-  { description: "Bugfix (non-breaking change which fixes an issue)", label: "bugfix" },
+  { description: "Dependency upgrade", label: SupervisorLabel.DEPENDENCIES },
+  {
+    description: "Bugfix (non-breaking change which fixes an issue)",
+    label: SupervisorLabel.BUGFIX,
+  },
   {
     description: "New feature (which adds functionality to the supervisor)",
-    label: "new-feature",
+    label: SupervisorLabel.NEW_FEATURE,
   },
   {
     description: "Breaking change (fix/feature causing existing functionality to break)",
-    label: "breaking-change",
+    label: SupervisorLabel.BREAKING_CHANGE,
   },
   {
     description: "Code quality improvements to existing code or addition of tests",
-    label: "refactor",
+    label: SupervisorLabel.REFACTOR,
   },
 ];
 
@@ -27,19 +31,19 @@ const BODY_LABELS = new Set(BODY_MATCHES.map((m) => m.label));
 
 // Labels that satisfy the check. Wider than the template checkboxes — release
 // tooling and maintainers classify PRs with labels the template doesn't offer.
-const ACCEPTED_LABELS = new Set([
-  "breaking-change",
-  "new-feature",
-  "bugfix",
-  "style",
-  "refactor",
-  "performance",
-  "test",
-  "build",
-  "ci",
-  "chore",
-  "revert",
-  "dependencies",
+const ACCEPTED_LABELS = new Set<string>([
+  SupervisorLabel.BREAKING_CHANGE,
+  SupervisorLabel.NEW_FEATURE,
+  SupervisorLabel.BUGFIX,
+  SupervisorLabel.STYLE,
+  SupervisorLabel.REFACTOR,
+  SupervisorLabel.PERFORMANCE,
+  SupervisorLabel.TEST,
+  SupervisorLabel.BUILD,
+  SupervisorLabel.CI,
+  SupervisorLabel.CHORE,
+  SupervisorLabel.REVERT,
+  SupervisorLabel.DEPENDENCIES,
 ]);
 
 type HandledEvent =
