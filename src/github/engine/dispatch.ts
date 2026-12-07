@@ -33,9 +33,14 @@ const BOT_AUTHORS = new Set([
 
 /** The repo's rules that can run on this item. */
 async function itemRules(context: RuleContext): Promise<Rule[]> {
-  const { rules } = context.repoConfig;
-  if (!BOT_AUTHORS.has(await context.target.authorLogin())) return rules;
-  return rules.filter((rule) => rule.allowBots !== false);
+  let { rules } = context.repoConfig;
+  if (BOT_AUTHORS.has(await context.target.authorLogin())) {
+    rules = rules.filter((rule) => rule.allowBots !== false);
+  }
+  if (await context.isMemberReleasePR()) {
+    rules = rules.filter((rule) => rule.allowReleasePRs === true);
+  }
+  return rules;
 }
 
 export async function matchRules(context: RuleContext): Promise<Rule[]> {
@@ -455,6 +460,10 @@ export async function dispatch(context: RuleContext): Promise<DispatchResult> {
     if (comment && !comment.fresh) previous = parseState(comment.body);
   }
 
+  // Rows whose rule sits this item out (a PR retargeted onto a release branch,
+  // say) would otherwise hold the merge gate until some rule next reports.
+  const staleRows = previous?.sections.some((s) => !knownSectionIds.has(s.id)) ?? false;
+
   // Greeting dispatches sync unconditionally: the placeholder must become the
   // greeting dashboard even when no rule emitted anything.
   const syncNeeded =
@@ -464,7 +473,8 @@ export async function dispatch(context: RuleContext): Promise<DispatchResult> {
       output.statuses.size > 0 ||
       output.overrides.length > 0 ||
       output.blocks.size > 0 ||
-      output.dataChanged);
+      output.dataChanged ||
+      staleRows);
 
   // The dashboard write and the side effects are independent — run them
   // concurrently. Neither may sink the other: applyEffects logs per-op

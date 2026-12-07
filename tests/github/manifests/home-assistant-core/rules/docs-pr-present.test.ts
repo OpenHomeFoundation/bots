@@ -80,23 +80,6 @@ describe("docs-missing handler", () => {
     expect(result?.section?.status).toBe("pass");
   });
 
-  it("skips release PRs", async () => {
-    const context = createMockContext({
-      eventType: EventType.ON_DEMAND,
-      payload: {
-        pull_request: {
-          labels: [{ name: "docs-missing" }],
-          head: { sha: "abc123" },
-          body: "",
-          base: { ref: "master" },
-        },
-      },
-    });
-
-    const result = await runRule(docsPrPresent, context);
-    expect(result?.section?.status).toBe("skip");
-  });
-
   it("emits only its status section — the dispatcher synthesizes the aggregate check", async () => {
     const context = createMockContext({
       eventType: EventType.ON_DEMAND,

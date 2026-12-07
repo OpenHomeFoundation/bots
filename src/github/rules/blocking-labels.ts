@@ -57,6 +57,7 @@ export function blockingLabels(
     name: "blocking-labels",
     description: `Blocks PRs with labels: ${Object.keys(config).join(", ")}`,
     statusSections,
+    allowReleasePRs: true,
     events: on(
       [
         EventType.PULL_REQUEST_LABELED,

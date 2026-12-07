@@ -50,6 +50,19 @@ describe("PullRequest entity", () => {
     expect(github.pulls.get).toHaveBeenCalledTimes(1);
   });
 
+  it("reads whether a GitHub App opened the PR from the seed, else from pulls.get", async () => {
+    const github = createFakeGitHub();
+    github.pulls.get.mockResolvedValue({ data: { user: { login: "dep[bot]", type: "Bot" } } });
+
+    expect(await new PullRequest(github.octokit, REF, { authorIsBot: false }).authorIsBot()).toBe(
+      false,
+    );
+    expect(github.pulls.get).not.toHaveBeenCalled();
+
+    expect(await new PullRequest(github.octokit, REF).authorIsBot()).toBe(true);
+    expect(github.pulls.get).toHaveBeenCalledTimes(1);
+  });
+
   it("always hydrates mergeableState, even with a full seed", async () => {
     const github = createFakeGitHub();
     github.pulls.get.mockResolvedValue({ data: { mergeable_state: "dirty" } });

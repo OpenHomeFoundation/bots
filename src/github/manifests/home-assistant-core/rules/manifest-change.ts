@@ -2,7 +2,6 @@ import { EventType } from "../../../engine/event.js";
 import type { RuleContext } from "../../../engine/model/rule-context.js";
 import { type CheckOutcome, check } from "../../../engine/rule.js";
 import { tierChange } from "../helpers/manifest-change.js";
-import { isReleasePR } from "../helpers/release-pr.js";
 
 type HandledEvent =
   | EventType.PULL_REQUEST_OPENED
@@ -12,10 +11,6 @@ type HandledEvent =
   | EventType.ON_DEMAND;
 
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome> {
-  if (await isReleasePR(ctx.target)) {
-    return { status: "skip", message: "Not checked on release PRs." };
-  }
-
   const change = tierChange(await ctx.target.files());
   if (!change) return { status: "skip", message: "No quality scale tier change." };
   if (change.standalone) {

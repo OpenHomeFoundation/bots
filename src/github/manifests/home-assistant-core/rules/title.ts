@@ -4,7 +4,6 @@ import type { RuleContext } from "../../../engine/model/rule-context.js";
 import { type CheckOutcome, check } from "../../../engine/rule.js";
 import { fetchIntegrationManifest } from "../../../helpers/integration-manifest.js";
 import { tierChange } from "../helpers/manifest-change.js";
-import { isReleasePR } from "../helpers/release-pr.js";
 
 type HandledEvent =
   | EventType.PULL_REQUEST_OPENED
@@ -61,10 +60,6 @@ async function qualityScaleTitle(
 
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome> {
   const pr = ctx.target;
-  if (await isReleasePR(pr)) {
-    return { status: "skip", message: "Not checked on release PRs." };
-  }
-
   const title = (await pr.title()).trim();
   if (/^revert\b/i.test(title)) return { status: "skip", message: "Not checked on reverts." };
 

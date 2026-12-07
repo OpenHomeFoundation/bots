@@ -5,7 +5,6 @@ import { addedActions } from "../helpers/actions.js";
 import { NEW_INTEGRATION_LABEL } from "../helpers/change-type.js";
 import { isNewIntegrationPR } from "../helpers/new-integration.js";
 import { parseFiles } from "../helpers/parse-path.js";
-import { isReleasePR } from "../helpers/release-pr.js";
 
 const REVIEW_PROCESS_URL =
   "https://developers.home-assistant.io/docs/review-process/#home-assistant-core";
@@ -22,10 +21,6 @@ type HandledEvent =
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | undefined> {
   // Only the new-integration label flips whether this check applies.
   if ("label" in ctx.event && ctx.event.label !== NEW_INTEGRATION_LABEL) return;
-  if (await isReleasePR(ctx.target)) {
-    return { status: "skip", message: "Not checked on release PRs." };
-  }
-
   const parsed = await parseFiles(ctx, await ctx.target.files());
 
   // A new integration's platform count is enforced by new-integration-validation.

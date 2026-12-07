@@ -71,6 +71,25 @@ describe("contextFromWebhook", () => {
     expect(github.pulls.get).not.toHaveBeenCalled();
   });
 
+  it("seeds whether a GitHub App opened the PR from the payload's account type", async () => {
+    const github = createFakeGitHub();
+    const base = prPayload() as unknown as { pull_request: Record<string, unknown> };
+    const payload = {
+      ...base,
+      pull_request: { ...base.pull_request, user: { login: "dep[bot]", type: "Bot" } },
+    } as unknown as WebhookEventPayload;
+    const ctx = ruleContextFromWebhook(
+      testEnv,
+      EMPTY_REGISTRY,
+      github.octokit,
+      payload,
+      EventType.PULL_REQUEST_OPENED,
+    );
+
+    expect(await (ctx.target as PullRequest).authorIsBot()).toBe(true);
+    expect(github.pulls.get).not.toHaveBeenCalled();
+  });
+
   it("extracts the changed label on labeled/unlabeled events", () => {
     const github = createFakeGitHub();
     const payload = prPayload({ action: "labeled", label: { name: "needs-docs" } });
@@ -308,5 +327,46 @@ describe("contextFromIssue", () => {
     expect(await target.body()).toBe("it broke");
     expect(await target.assigneeLogins()).toEqual(["maintainer"]);
     expect(github.issues.get).not.toHaveBeenCalled();
+  });
+});
+
+describe("isMemberReleasePR", () => {
+  function contextFor(opts: { base: string; member?: boolean; releaseBranches?: string[] }) {
+    const github = createFakeGitHub();
+    if (opts.member ?? true) github.orgs.checkMembershipForUser.mockResolvedValue({ status: 204 });
+    const payload = prPayload();
+    (payload as unknown as { pull_request: { base: { ref: string } } }).pull_request.base.ref =
+      opts.base;
+    const registry: RegistryConfig = {
+      repositories: {
+        "home-assistant/core": { rules: [], commands: [], releaseBranches: opts.releaseBranches },
+      },
+    };
+    return ruleContextFromWebhook(
+      testEnv,
+      registry,
+      github.octokit,
+      payload,
+      EventType.PULL_REQUEST_OPENED,
+    );
+  }
+
+  const releaseBranches = ["rc", "master"];
+
+  it.each(releaseBranches)("recognises a member's PR into %s", async (base) => {
+    expect(await contextFor({ base, releaseBranches }).isMemberReleasePR()).toBe(true);
+  });
+
+  it("rejects a PR into a release branch by anyone who isn't a member", async () => {
+    const ctx = contextFor({ base: "rc", member: false, releaseBranches });
+    expect(await ctx.isMemberReleasePR()).toBe(false);
+  });
+
+  it("rejects a member's PR into any other branch", async () => {
+    expect(await contextFor({ base: "dev", releaseBranches }).isMemberReleasePR()).toBe(false);
+  });
+
+  it("is always false on a repo that declares no release branches", async () => {
+    expect(await contextFor({ base: "master" }).isMemberReleasePR()).toBe(false);
   });
 });

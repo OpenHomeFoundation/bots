@@ -9,7 +9,6 @@ import {
 } from "../helpers/change-type.js";
 import { addsNewIntegration } from "../helpers/new-integration.js";
 import { parseFiles } from "../helpers/parse-path.js";
-import { isReleasePR } from "../helpers/release-pr.js";
 
 function formatPicked(labels: string[]): string {
   return labels.map((l) => `\`${l}\``).join(", ");
@@ -57,10 +56,6 @@ type HandledEvent =
   | EventType.ON_DEMAND;
 
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome> {
-  if (await isReleasePR(ctx.target)) {
-    return { status: "skip", message: "Not checked on release PRs." };
-  }
-
   const effects: Effect[] = [];
   const picked = pickedTypeLabels(await ctx.target.body());
 

@@ -7,7 +7,6 @@ import { HomeAssistantRepository } from "../../home-assistant-org.js";
 import { NEW_INTEGRATION_LABEL, pickedTypeLabels } from "../helpers/change-type.js";
 import { addsNewIntegration } from "../helpers/new-integration.js";
 import { parseFiles } from "../helpers/parse-path.js";
-import { isReleasePR } from "../helpers/release-pr.js";
 
 type HandledEvent =
   | EventType.PULL_REQUEST_OPENED
@@ -22,10 +21,6 @@ const RELEVANT_LABELS = new Set(["new-integration", "new-platform", "docs-missin
 
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | undefined> {
   if ("label" in ctx.event && !RELEVANT_LABELS.has(ctx.event.label)) return;
-
-  if (await isReleasePR(ctx.target)) {
-    return { status: "skip", message: "Not checked on release PRs." };
-  }
 
   const currentLabels = new Set(await ctx.target.labels());
 
