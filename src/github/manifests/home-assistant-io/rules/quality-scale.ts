@@ -13,10 +13,6 @@ type HandledEvent =
   | EventType.PULL_REQUEST_LABELED
   | EventType.ON_DEMAND;
 
-// Internal integrations need less documentation than the rest, so reviewers
-// hold their pages to a smaller checklist.
-const LABEL = IoLabel.INTERNAL;
-
 export function qualityScale(config: {
   /** Integration domains the item is about — repo policy, injected by the manifest. */
   domains: (ctx: RuleContext<EventType>) => Promise<string[]>;
@@ -28,10 +24,10 @@ export function qualityScale(config: {
       (await config.domains(ctx)).map((d) => fetchIntegrationManifest(d)),
     );
     if (manifests.some((m) => m?.quality_scale === QualityScale.INTERNAL)) {
-      return { effects: [{ type: "addLabels", labels: [LABEL] }] };
+      return { effects: [{ type: "addLabels", labels: [IoLabel.INTERNAL] }] };
     }
-    if ((await ctx.target.labels()).includes(LABEL)) {
-      return { effects: [{ type: "removeLabels", labels: [LABEL] }] };
+    if ((await ctx.target.labels()).includes(IoLabel.INTERNAL)) {
+      return { effects: [{ type: "removeLabels", labels: [IoLabel.INTERNAL] }] };
     }
   }
 

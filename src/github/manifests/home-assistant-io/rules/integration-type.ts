@@ -13,10 +13,6 @@ type HandledEvent =
   | EventType.PULL_REQUEST_LABELED
   | EventType.ON_DEMAND;
 
-// A virtual integration is a brand pointing at the integration that supports
-// it, so its page needs far less documentation than the rest.
-const LABEL = IoLabel.VIRTUAL;
-
 export function integrationType(config: {
   /** Integration domains the item is about — repo policy, injected by the manifest. */
   domains: (ctx: RuleContext<EventType>) => Promise<string[]>;
@@ -28,10 +24,10 @@ export function integrationType(config: {
       (await config.domains(ctx)).map((d) => fetchIntegrationManifest(d)),
     );
     if (manifests.some((m) => m?.integration_type === "virtual")) {
-      return { effects: [{ type: "addLabels", labels: [LABEL] }] };
+      return { effects: [{ type: "addLabels", labels: [IoLabel.VIRTUAL] }] };
     }
-    if ((await ctx.target.labels()).includes(LABEL)) {
-      return { effects: [{ type: "removeLabels", labels: [LABEL] }] };
+    if ((await ctx.target.labels()).includes(IoLabel.VIRTUAL)) {
+      return { effects: [{ type: "removeLabels", labels: [IoLabel.VIRTUAL] }] };
     }
   }
 
