@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EventType } from "../../../../../src/github/engine/event.js";
-import { resetIntegrationManifests } from "../../../../../src/github/helpers/integration-manifest.js";
 import { title as titleRule } from "../../../../../src/github/manifests/home-assistant-core/rules/title.js";
 import { createMockContext, mockPRFiles, runRule } from "../../../helpers/mock-context.js";
 
@@ -48,7 +47,6 @@ describe("title", () => {
     const fetchMock = vi.fn();
 
     beforeEach(() => {
-      resetIntegrationManifests();
       vi.stubGlobal("fetch", fetchMock);
       fetchMock.mockResolvedValue({
         ok: true,
