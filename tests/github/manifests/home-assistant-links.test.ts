@@ -23,6 +23,15 @@ describe("homeAssistantPrLinks.relationOf", () => {
   });
 
   it.each([
+    ["home-assistant/mobile-apps-fcm-push", "home-assistant/android"],
+    ["home-assistant/mobile-apps-fcm-push", "home-assistant/iOS"],
+    ["Home-Assistant/Mobile-Apps-FCM-Push", "home-assistant/ANDROID"],
+  ])("%s is merged together with %s", (self, other) => {
+    expect(relation(self, other)).toBe("sibling");
+    expect(relation(other, self)).toBe("sibling");
+  });
+
+  it.each([
     ["two code repos", "home-assistant/core", "home-assistant/frontend"],
     ["two docs repos", "home-assistant/home-assistant.io", "home-assistant/brands"],
     [
@@ -31,6 +40,12 @@ describe("homeAssistantPrLinks.relationOf", () => {
       "home-assistant/core",
     ],
     ["brands and frontend", "home-assistant/brands", "home-assistant/frontend"],
+    ["the two apps", "home-assistant/android", "home-assistant/iOS"],
+    [
+      "push and docs",
+      "home-assistant/mobile-apps-fcm-push",
+      "home-assistant/companion.home-assistant",
+    ],
     ["intents", "home-assistant/core", "OHF-Voice/intents"],
     ["a library", "home-assistant/core", "home-assistant-libs/python-supervisor-client"],
     ["ESPHome", "home-assistant/core", "esphome/esphome"],

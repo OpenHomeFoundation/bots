@@ -20,6 +20,10 @@ describe("home-assistant/android", () => {
     expect(names(config.commands)).toEqual(["update", "ignore", "unignore"]);
   });
 
+  it("holds PRs until the PRs merged together with them are approved", () => {
+    expect(names(config.rules)).toContain("sibling-approval");
+  });
+
   it("surfaces merge conflicts", () => {
     expect(names(config.rules)).toContain("merge-conflict");
   });
