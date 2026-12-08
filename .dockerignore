@@ -5,6 +5,7 @@ coverage
 .env.*
 !.env.example
 .git
+.devcontainer
 .gitignore
 .devenv
 .direnv
