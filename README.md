@@ -18,6 +18,10 @@ mise run format      # Auto-fix formatting
 
 `mise tasks` shows all tasks; lifecycle tasks call `script/*`, convenience tasks wrap the pnpm scripts in `package.json`, which work directly too (`pnpm run dev`, …). Under the hood, `pnpm` is used as the package manager. A local `.env` is loaded into every task's environment automatically. A husky pre-commit hook runs `lint-staged` (biome) on staged files.
 
+### Dev container
+
+The repo ships a [dev container](https://containers.dev/) (`.devcontainer/devcontainer.json`): open it in VS Code with **Dev Containers: Reopen in Container**, or in GitHub Codespaces. It installs mise, provisions the pinned Node and pnpm, runs `mise run setup`, and installs the GitHub CLI and the Claude Code CLI. `node_modules` lives in a container volume, so it doesn't clash with an install on the host.
+
 ## Running the GitHub bot locally against a fork
 
 The bot only acts on the repositories and orgs listed in `src/github/manifests/`, so to exercise it end-to-end without touching a production repo you point it at a **fork you own**. The loop is: a GitHub App on your fork sends webhooks → [smee.io](https://smee.io) tunnels them to your laptop → the local server evaluates its rules and calls back into the fork.
