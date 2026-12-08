@@ -1,5 +1,6 @@
 import type { Command, RegistryConfig, RepoConfig, Rule } from "../engine/types.js";
 import { esphomeOrg } from "./esphome-org.js";
+import { homeAssistantAndroid } from "./home-assistant-android/index.js";
 import { homeAssistantBrands } from "./home-assistant-brands.js";
 import { homeAssistantContributors } from "./home-assistant-contributors.js";
 import { homeAssistantCore } from "./home-assistant-core/index.js";
@@ -11,6 +12,7 @@ import type { OrgManifest, RepoManifest } from "./types.js";
 
 /** Repos with rules of their own. Add a repo by authoring a manifest and listing it here. */
 const MANIFESTS: RepoManifest[] = [
+  homeAssistantAndroid,
   homeAssistantBrands,
   homeAssistantContributors,
   homeAssistantCore,
