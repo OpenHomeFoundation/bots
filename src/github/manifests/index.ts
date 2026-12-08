@@ -7,6 +7,7 @@ import { homeAssistantContributors } from "./home-assistant-contributors.js";
 import { homeAssistantCore } from "./home-assistant-core/index.js";
 import { homeAssistantFrontend } from "./home-assistant-frontend/index.js";
 import { homeAssistantIo } from "./home-assistant-io/index.js";
+import { homeAssistantMobileAppsFcmPush } from "./home-assistant-mobile-apps-fcm-push.js";
 import { homeAssistantOrg } from "./home-assistant-org.js";
 import { homeAssistantSupervisor } from "./home-assistant-supervisor/index.js";
 import type { OrgManifest, RepoManifest } from "./types.js";
@@ -20,6 +21,7 @@ const MANIFESTS: RepoManifest[] = [
   homeAssistantCore,
   homeAssistantFrontend,
   homeAssistantIo,
+  homeAssistantMobileAppsFcmPush,
   homeAssistantSupervisor,
 ];
 
