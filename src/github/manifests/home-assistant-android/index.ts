@@ -1,6 +1,7 @@
 import { ignore, unignore } from "../../commands/ignore.js";
 import { update } from "../../commands/update.js";
 import { blockingLabels } from "../../rules/blocking-labels.js";
+import { mergeConflict } from "../../rules/merge-conflict.js";
 import { mergeTarget } from "../../rules/merge-target.js";
 import { pokeStacked } from "../../rules/poke-stacked.js";
 import { prTemplate } from "../../rules/pr-template.js";
@@ -24,6 +25,7 @@ export const homeAssistantAndroid: RepoManifest = {
     ...homeAssistantLinkRules,
 
     // Mergeability
+    mergeConflict,
     mergeTarget({ base: BASE_BRANCH }),
     pokeStacked({ base: BASE_BRANCH }),
 
