@@ -1,0 +1,9 @@
+# Each line is a path followed by the people or teams that are asked to
+# review a pull request touching it. Paths not listed here have no code owner.
+# https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+# home-assistant/android
+/src/github/manifests/home-assistant-android/ @home-assistant/android
+/tests/github/manifests/home-assistant-android/ @home-assistant/android
+/tests/github/manifests/home-assistant-android.test.ts @home-assistant/android
+/tests/github/manifests/templates/home-assistant-android.md @home-assistant/android
