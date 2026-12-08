@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { androidPRTemplate } from "../../../src/github/manifests/home-assistant-android/pr-template.js";
 import { corePRTemplate } from "../../../src/github/manifests/home-assistant-core/pr-template.js";
 import { type PRTemplate, parseSections } from "../../../src/github/rules/pr-template.js";
 import { extractTasks } from "../../../src/util/pr-body.js";
@@ -6,7 +7,10 @@ import { loadPRTemplate } from "./pr-template.js";
 
 // Each hand-written template beside the repo's real one, which the sync job
 // keeps current: a reworded heading or box fails here, in the sync job's run.
-const TEMPLATES: [string, PRTemplate][] = [["home-assistant-core", corePRTemplate]];
+const TEMPLATES: [string, PRTemplate][] = [
+  ["home-assistant-android", androidPRTemplate],
+  ["home-assistant-core", corePRTemplate],
+];
 
 describe.each(TEMPLATES)("the %s PR template", (name, template) => {
   const upstream = loadPRTemplate(name);

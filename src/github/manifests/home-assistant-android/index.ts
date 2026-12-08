@@ -3,6 +3,7 @@ import { update } from "../../commands/update.js";
 import { blockingLabels } from "../../rules/blocking-labels.js";
 import { mergeTarget } from "../../rules/merge-target.js";
 import { pokeStacked } from "../../rules/poke-stacked.js";
+import { prTemplate } from "../../rules/pr-template.js";
 import {
   HomeAssistantRepository,
   homeAssistantLinkRules,
@@ -10,6 +11,7 @@ import {
 } from "../home-assistant-org.js";
 import type { RepoManifest } from "../types.js";
 import { AndroidLabel } from "./labels.js";
+import { androidPRTemplate } from "./pr-template.js";
 
 const BASE_BRANCH = "main";
 
@@ -25,6 +27,10 @@ export const homeAssistantAndroid: RepoManifest = {
     pokeStacked({ base: BASE_BRANCH }),
 
     // Classification & process
+    prTemplate({
+      template: androidPRTemplate,
+      requireContent: [androidPRTemplate.sections.summary],
+    }),
     blockingLabels({
       [AndroidLabel.WAIT_NEXT_STABLE_RELEASE]: {
         message: "This PR is waiting for the next stable release to be widely available",
