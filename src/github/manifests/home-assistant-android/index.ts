@@ -12,6 +12,7 @@ import {
 import type { RepoManifest } from "../types.js";
 import { AndroidLabel } from "./labels.js";
 import { androidPRTemplate } from "./pr-template.js";
+import { aiUsage } from "./rules/ai-usage.js";
 
 const BASE_BRANCH = "main";
 
@@ -31,6 +32,7 @@ export const homeAssistantAndroid: RepoManifest = {
       template: androidPRTemplate,
       requireContent: [androidPRTemplate.sections.summary],
     }),
+    aiUsage,
     blockingLabels({
       [AndroidLabel.WAIT_NEXT_STABLE_RELEASE]: {
         message: "This PR is waiting for the next stable release to be widely available",

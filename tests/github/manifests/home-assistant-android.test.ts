@@ -54,6 +54,10 @@ describe("home-assistant/android", () => {
     expect((await run([]))?.section?.status).toBe("skip");
   });
 
+  it("requires the AI policy and AI usage boxes", () => {
+    expect(names(config.rules)).toContain("ai-usage");
+  });
+
   describe("PR description", () => {
     const rule = config.rules.find((candidate) => candidate.name === "pr-template") as Rule;
     const run = (body: string) =>
