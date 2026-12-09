@@ -2,7 +2,8 @@ import { EventType } from "../engine/event.js";
 import type { RuleContext } from "../engine/model/rule-context.js";
 import { on } from "../engine/rule.js";
 import type { Rule, RuleOutput } from "../engine/types.js";
-import { domainsFromLabels, INTEGRATION_LABEL_PREFIX } from "../helpers/integration-domains.js";
+import { domainsFromLabels } from "../helpers/integration-domains.js";
+import { INTEGRATION_LABEL_PREFIX } from "../labels.js";
 
 type HandledEvent =
   | EventType.ISSUES_OPENED

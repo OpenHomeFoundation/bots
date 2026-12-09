@@ -9,7 +9,7 @@ import { log } from "../log.js";
  * signature.
  */
 
-/** A commit author the check found unsigned, and where. */
+/** A commit author or PR opener the check found unsigned, and where. */
 export interface PendingSigner {
   login: string;
   shas: string[];

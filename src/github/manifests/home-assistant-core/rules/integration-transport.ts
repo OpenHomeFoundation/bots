@@ -2,16 +2,14 @@ import { EventType } from "../../../engine/event.js";
 import type { RuleContext } from "../../../engine/model/rule-context.js";
 import { on } from "../../../engine/rule.js";
 import type { Rule, RuleOutput } from "../../../engine/types.js";
-import { NEW_INTEGRATION_LABEL } from "../helpers/change-type.js";
 import { domainsFromFiles } from "../helpers/integration-domains.js";
 import {
   fetchResultingIntegrationManifest,
   manifestDependencies,
 } from "../helpers/integration-manifest.js";
-import { isNewIntegrationPR } from "../helpers/new-integration.js";
+import { addsNewIntegration } from "../helpers/new-integration.js";
 import { parseFiles } from "../helpers/parse-path.js";
-
-const TRANSPORT_LABEL_PREFIX = "transport: ";
+import { CoreLabel } from "../labels.js";
 
 /**
  * A transport core carries, named by the integration that carries it. The
@@ -20,7 +18,6 @@ const TRANSPORT_LABEL_PREFIX = "transport: ";
  * rather than through `modbus` isn't using our transport, and isn't labeled.
  */
 interface Transport {
-  /** Label suffix: `transport: <label>`. */
   label: string;
   /** Transport-integration domains that put an integration on this transport. */
   domains: readonly string[];
@@ -33,31 +30,28 @@ interface Transport {
 }
 
 const TRANSPORTS: readonly Transport[] = [
-  { label: "mqtt", domains: ["mqtt"] },
+  { label: CoreLabel.TRANSPORT_MQTT, domains: ["mqtt"] },
   // `bluetooth_adapters` is the seam most BLE integrations depend on; a few
   // reach for `bluetooth` itself.
-  { label: "bluetooth", domains: ["bluetooth", "bluetooth_adapters"] },
-  { label: "ir", domains: ["infrared"] },
-  { label: "rf", domains: ["radio_frequency"] },
-  { label: "modbus", domains: ["modbus"] },
+  { label: CoreLabel.TRANSPORT_BLUETOOTH, domains: ["bluetooth", "bluetooth_adapters"] },
+  { label: CoreLabel.TRANSPORT_IR, domains: ["infrared"] },
+  { label: CoreLabel.TRANSPORT_RF, domains: ["radio_frequency"] },
+  { label: CoreLabel.TRANSPORT_MODBUS, domains: ["modbus"] },
   // `usb` is core's serial transport — discovery plus the port handle.
   // `homeassistant_hardware` sits on top of it for the first-party radios.
-  { label: "serial", domains: ["usb", "homeassistant_hardware"], carrier: true },
+  { label: CoreLabel.TRANSPORT_SERIAL, domains: ["usb", "homeassistant_hardware"], carrier: true },
 ];
 
 type HandledEvent =
   | EventType.PULL_REQUEST_OPENED
   | EventType.PULL_REQUEST_REOPENED
   | EventType.PULL_REQUEST_EDITED
-  | EventType.PULL_REQUEST_LABELED
   | EventType.PULL_REQUEST_SYNCHRONIZE
   | EventType.ON_DEMAND;
 
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<RuleOutput | undefined> {
-  if ("label" in ctx.event && ctx.event.label !== NEW_INTEGRATION_LABEL) return;
-
   const files = await ctx.target.files();
-  if (!(await isNewIntegrationPR(ctx, await parseFiles(ctx, files)))) return;
+  if (!addsNewIntegration(await parseFiles(ctx, files))) return;
 
   const dependencies = new Set<string>();
   for (const domain of domainsFromFiles(files)) {
@@ -77,7 +71,7 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<RuleOutput | un
     effects: [
       {
         type: "addLabels",
-        labels: reported.map((transport) => `${TRANSPORT_LABEL_PREFIX}${transport.label}`),
+        labels: reported.map((transport) => transport.label),
       },
     ],
   };
@@ -94,7 +88,6 @@ export const integrationTransport: Rule = {
       EventType.PULL_REQUEST_OPENED,
       EventType.PULL_REQUEST_REOPENED,
       EventType.PULL_REQUEST_EDITED,
-      EventType.PULL_REQUEST_LABELED,
       EventType.PULL_REQUEST_SYNCHRONIZE,
       EventType.ON_DEMAND,
     ],

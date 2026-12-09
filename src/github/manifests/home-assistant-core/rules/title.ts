@@ -1,7 +1,6 @@
 import { EventType } from "../../../engine/event.js";
 import type { RuleContext } from "../../../engine/model/rule-context.js";
 import { type CheckOutcome, check } from "../../../engine/rule.js";
-import { isReleasePR } from "../helpers/release-pr.js";
 
 type HandledEvent =
   | EventType.PULL_REQUEST_OPENED
@@ -40,10 +39,6 @@ function styleProblems(title: string): string[] {
 
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome> {
   const pr = ctx.target;
-  if (await isReleasePR(pr)) {
-    return { status: "skip", message: "Not checked on release PRs." };
-  }
-
   const title = (await pr.title()).trim();
   if (/^revert\b/i.test(title)) return { status: "skip", message: "Not checked on reverts." };
 

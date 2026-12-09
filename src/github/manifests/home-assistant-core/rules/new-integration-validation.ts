@@ -3,11 +3,9 @@ import type { RuleContext } from "../../../engine/model/rule-context.js";
 import { type CheckOutcome, check } from "../../../engine/rule.js";
 import { QualityScale } from "../../../helpers/integration-manifest.js";
 import { addedActions } from "../helpers/actions.js";
-import { NEW_INTEGRATION_LABEL } from "../helpers/change-type.js";
 import { addedLines, fetchResultingIntegrationManifest } from "../helpers/integration-manifest.js";
-import { isNewIntegrationPR, newIntegrationDomains } from "../helpers/new-integration.js";
+import { newIntegrationDomains } from "../helpers/new-integration.js";
 import { type ParsedPath, parseFiles } from "../helpers/parse-path.js";
-import { isReleasePR } from "../helpers/release-pr.js";
 
 /**
  * Files outside its own folders that a new integration is expected to change:
@@ -28,8 +26,6 @@ type HandledEvent =
   | EventType.PULL_REQUEST_OPENED
   | EventType.PULL_REQUEST_REOPENED
   | EventType.PULL_REQUEST_EDITED
-  | EventType.PULL_REQUEST_LABELED
-  | EventType.PULL_REQUEST_UNLABELED
   | EventType.PULL_REQUEST_SYNCHRONIZE
   | EventType.ON_DEMAND;
 
@@ -148,20 +144,13 @@ async function definesMigrateEntry(
 }
 
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | undefined> {
-  if ("label" in ctx.event && ctx.event.label !== NEW_INTEGRATION_LABEL) return;
-  if (await isReleasePR(ctx.target)) {
-    return { status: "skip", message: "Not checked on release PRs." };
-  }
-
-  const files = await ctx.target.files();
-  const parsed = await parseFiles(ctx, files);
-
-  if (!(await isNewIntegrationPR(ctx, parsed))) {
-    return { status: "skip", message: "Not a new-integration PR." };
-  }
+  const parsed = await parseFiles(ctx, await ctx.target.files());
 
   // Changes to existing integrations in the same PR are not the new one's.
   const added = newIntegrationDomains(parsed);
+  if (added.size === 0) {
+    return { status: "skip", message: "Not a new-integration PR." };
+  }
   const own = parsed.filter((p) => p.component && added.has(p.component));
 
   // The checks below read the new integration's files as one integration.
@@ -244,8 +233,6 @@ export const newIntegrationValidation = check({
     EventType.PULL_REQUEST_OPENED,
     EventType.PULL_REQUEST_REOPENED,
     EventType.PULL_REQUEST_EDITED,
-    EventType.PULL_REQUEST_LABELED,
-    EventType.PULL_REQUEST_UNLABELED,
     EventType.PULL_REQUEST_SYNCHRONIZE,
     EventType.ON_DEMAND,
   ],

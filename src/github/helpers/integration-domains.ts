@@ -1,10 +1,9 @@
 import type { EventType } from "../engine/event.js";
 import type { ListPullRequestFiles } from "../engine/model/pull-request.js";
 import type { RuleContext } from "../engine/model/rule-context.js";
+import { INTEGRATION_LABEL_PREFIX } from "../labels.js";
 import { extractIntegrationDocumentationLinks } from "./ha-links.js";
 import { fetchIntegrationManifest } from "./integration-manifest.js";
-
-export const INTEGRATION_LABEL_PREFIX = "integration: ";
 
 /**
  * Cap on how many integrations an item is treated as being "about". A PR

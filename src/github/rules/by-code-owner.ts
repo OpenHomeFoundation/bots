@@ -4,6 +4,7 @@ import type { RuleContext } from "../engine/model/rule-context.js";
 import { on } from "../engine/rule.js";
 import type { Rule, RuleOutput } from "../engine/types.js";
 import { isNonIntegrationLabelEvent } from "../helpers/integration-domains.js";
+import { SharedLabel } from "../labels.js";
 
 type HandledEvent =
   | EventType.PULL_REQUEST_OPENED
@@ -14,8 +15,6 @@ type HandledEvent =
   | EventType.ISSUES_ON_DEMAND
   | EventType.PULL_REQUEST_LABELED
   | EventType.ON_DEMAND;
-
-const LABEL = "by-code-owner";
 
 export function byCodeOwner(config: {
   pathPattern: (integration: string) => string;
@@ -46,10 +45,10 @@ export function byCodeOwner(config: {
     // Owning one of several integrations says nothing about the others.
     const domains = await config.domains(ctx);
     if (domains.length === 1 && (await authorOwns(ctx, domains[0]))) {
-      return { effects: [{ type: "addLabels", labels: [LABEL] }] };
+      return { effects: [{ type: "addLabels", labels: [SharedLabel.BY_CODE_OWNER] }] };
     }
-    if ((await ctx.target.labels()).includes(LABEL)) {
-      return { effects: [{ type: "removeLabels", labels: [LABEL] }] };
+    if ((await ctx.target.labels()).includes(SharedLabel.BY_CODE_OWNER)) {
+      return { effects: [{ type: "removeLabels", labels: [SharedLabel.BY_CODE_OWNER] }] };
     }
   }
 

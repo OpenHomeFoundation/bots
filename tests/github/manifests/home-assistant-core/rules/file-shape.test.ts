@@ -8,13 +8,18 @@ import {
   runRule,
 } from "../../../helpers/mock-context.js";
 
-function makeFile(filename: string, overrides: { status?: string; additions?: number } = {}) {
+function makeFile(
+  filename: string,
+  overrides: { status?: string; additions?: number; deletions?: number } = {},
+) {
+  const additions = overrides.additions ?? 10;
+  const deletions = overrides.deletions ?? 0;
   return {
     filename,
     status: overrides.status ?? "modified",
-    additions: overrides.additions ?? 10,
-    deletions: 0,
-    changes: overrides.additions ?? 10,
+    additions,
+    deletions,
+    changes: additions + deletions,
     sha: "abc",
     blob_url: "",
     raw_url: "",
@@ -201,11 +206,31 @@ describe("file-shape", () => {
       expect(result?.labels ?? []).not.toContain("small-pr");
     });
 
+    it("does not add small-pr when deletions are above threshold", async () => {
+      const context = createMockContext({ eventType: EventType.PULL_REQUEST_OPENED });
+      mockPRFiles(context, [
+        makeFile("homeassistant/components/hue/__init__.py", { additions: 5, deletions: 50 }),
+      ]);
+
+      const result = await runRule(fileShape, context);
+      expect(result?.labels ?? []).not.toContain("small-pr");
+    });
+
+    it("adds small-pr when additions and deletions are each below threshold", async () => {
+      const context = createMockContext({ eventType: EventType.PULL_REQUEST_OPENED });
+      mockPRFiles(context, [
+        makeFile("homeassistant/components/hue/__init__.py", { additions: 20, deletions: 20 }),
+      ]);
+
+      const result = await runRule(fileShape, context);
+      expect(result?.labels).toContain("small-pr");
+    });
+
     it("excludes test files from small-pr threshold count", async () => {
       const context = createMockContext({ eventType: EventType.PULL_REQUEST_OPENED });
       mockPRFiles(context, [
         makeFile("homeassistant/components/hue/__init__.py", { additions: 5 }),
-        makeFile("tests/components/hue/test_init.py", { additions: 200 }),
+        makeFile("tests/components/hue/test_init.py", { additions: 200, deletions: 200 }),
       ]);
 
       const result = await runRule(fileShape, context);

@@ -1,6 +1,7 @@
 import type { Octokit } from "@octokit/rest";
 import type { Env } from "../../../env.js";
 import { log } from "../../../log.js";
+import { INTEGRATION_LABEL_PREFIX } from "../../labels.js";
 import type { IssueCommentCreatedEvent } from "../../webhook-events.js";
 import { EventType } from "../event.js";
 import type { RegistryConfig } from "../types.js";
@@ -11,8 +12,6 @@ import {
   senderFromLogin,
   targetFromPayload,
 } from "./rule-context.js";
-
-const INTEGRATION_LABEL_PREFIX = "integration: ";
 
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

@@ -14,6 +14,7 @@ import {
 } from "./engine/model/rule-context.js";
 import type { RegistryConfig } from "./engine/types.js";
 import { withItemLock } from "./item-lock.js";
+import { SharedLabel } from "./labels.js";
 import { OCTOKIT } from "./octokit.provider.js";
 import { REGISTRY_CONFIG } from "./registry.provider.js";
 import type { IssueCommentCreatedEvent, PullRequestUnlockedEvent } from "./webhook-events.js";
@@ -31,7 +32,7 @@ function isStaleLabelChangeByBot(context: RuleContext): boolean {
     (event.type === EventType.PULL_REQUEST_LABELED ||
       event.type === EventType.PULL_REQUEST_UNLABELED ||
       event.type === EventType.ISSUES_LABELED) &&
-    event.label === "stale"
+    event.label === SharedLabel.STALE
   );
 }
 

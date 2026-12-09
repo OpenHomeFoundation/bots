@@ -18,20 +18,18 @@ async function run({
   title,
   body = OTHER_BODY,
   author = "testuser",
-  base = "dev",
   files = [component("sensor.py")],
 }: {
   eventType?: EventType;
   title: string;
   body?: string;
   author?: string;
-  base?: string;
   files?: Record<string, unknown>[];
 }) {
   const context = createMockContext({
     eventType,
     payload: {
-      pull_request: { title, body, user: { login: author }, base: { ref: base } },
+      pull_request: { title, body, user: { login: author } },
     },
   });
   mockPRFiles(context, files);
@@ -95,9 +93,5 @@ describe("title", () => {
     expect(await run({ title: 'Revert "Add flow visibility (#187515)"' })).toMatchObject({
       status: "skip",
     });
-  });
-
-  it("skips release PRs", async () => {
-    expect(await run({ title: "2026.11.3", base: "master" })).toMatchObject({ status: "skip" });
   });
 });

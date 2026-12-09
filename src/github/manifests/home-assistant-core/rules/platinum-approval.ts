@@ -2,8 +2,9 @@ import { EventType } from "../../../engine/event.js";
 import type { RuleContext } from "../../../engine/model/rule-context.js";
 import { type CheckOutcome, check } from "../../../engine/rule.js";
 import { fetchIntegrationManifest, QualityScale } from "../../../helpers/integration-manifest.js";
-import { CODE_QUALITY_LABEL, pickedTypeLabels } from "../helpers/change-type.js";
 import { domainsFromFiles } from "../helpers/integration-domains.js";
+import { CoreLabel } from "../labels.js";
+import { corePRTemplate } from "../pr-template.js";
 
 type HandledEvent =
   | EventType.PULL_REQUEST_OPENED
@@ -13,8 +14,6 @@ type HandledEvent =
   | EventType.PULL_REQUEST_REVIEW_SUBMITTED
   | EventType.PULL_REQUEST_REVIEW_DISMISSED
   | EventType.ON_DEMAND;
-
-const APPROVED_LABEL = "code-owner-approved";
 
 const LIST = new Intl.ListFormat("en", { type: "conjunction" });
 const MAX_NAMED = 3;
@@ -86,7 +85,7 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | 
     return {
       status: "pass",
       message: "Approved by a code owner.",
-      effects: [{ type: "addLabels", labels: [APPROVED_LABEL] }],
+      effects: [{ type: "addLabels", labels: [CoreLabel.CODE_OWNER_APPROVED] }],
     };
   }
 
@@ -95,15 +94,15 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | 
   // which would hide it from the review queue and make the approval it's
   // waiting for impossible.
   const relaxed =
-    pickedTypeLabels(await ctx.target.body()).includes(CODE_QUALITY_LABEL) &&
+    corePRTemplate.read(await ctx.target.body()).typeOfChange.checkboxes.codeQuality.ticked &&
     (await ctx.hasMember(author));
   return {
     status: relaxed ? "warn" : "pending",
     message: relaxed
       ? `Code owner approval not required for ${nameList(missing)}: member's code-quality change.`
       : `Waiting for ${nameList(missing)} code owner approval${missing.length > 1 ? "s" : ""}.`,
-    ...((await ctx.target.labels()).includes(APPROVED_LABEL)
-      ? { effects: [{ type: "removeLabels", labels: [APPROVED_LABEL] }] }
+    ...((await ctx.target.labels()).includes(CoreLabel.CODE_OWNER_APPROVED)
+      ? { effects: [{ type: "removeLabels", labels: [CoreLabel.CODE_OWNER_APPROVED] }] }
       : {}),
   };
 }
