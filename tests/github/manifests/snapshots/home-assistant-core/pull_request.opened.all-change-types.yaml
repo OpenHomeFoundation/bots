@@ -1,4 +1,8 @@
 statuses:
+  - id: no-new-integrations
+    title: No new integrations
+    status: fail
+    message: This PR adds `awesome`, but new integrations are no longer accepted into Home Assistant Core. A maintainer can add the `curated` label and reopen it.
   - id: new-integration-validation
     title: New integration validation
     status: pass
@@ -54,6 +58,22 @@ effects:
   - type: addLabels
     labels:
       - "Quality Scale: bronze"
+  - type: commentOnce
+    marker: <!-- no-new-integrations -->
+    body: |-
+      Hi there 👋
+
+      Thank you for your contribution.
+
+      We are no longer accepting new integrations into Home Assistant Core. New integrations only come into Core through our own curation, and this pull request adds `awesome`, so we are closing it. You can read why in [this blog post](https://contributors.home-assistant.io/blog/2026/12/01/new-integrations-go-to-the-marketplace/).
+
+      Closing it is not a judgment of your work. You can take your integration to the [Home Assistant Marketplace](https://contributors.home-assistant.io/marketplace/). There, you own your integration and can release it whenever you want.
+
+      If you have questions, come find us in #developers on [Discord](https://www.home-assistant.io/join-chat/).
+
+      Thanks again! 🙏
+  - type: setState
+    state: closed
   - type: removeLabels
     labels:
       - merge-conflict

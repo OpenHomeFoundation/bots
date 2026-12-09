@@ -1,4 +1,8 @@
 statuses:
+  - id: no-new-integrations
+    title: No new integrations
+    status: skip
+    message: No new integrations added.
   - id: new-integration-validation
     title: New integration validation
     status: skip
