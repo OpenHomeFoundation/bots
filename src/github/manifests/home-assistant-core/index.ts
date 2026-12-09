@@ -38,6 +38,7 @@ import { integrationTopRank } from "./rules/integration-top-rank.js";
 import { integrationTransport } from "./rules/integration-transport.js";
 import { issueContext } from "./rules/issue-context.js";
 import { issueLinks } from "./rules/issue-links.js";
+import { manifestChangeCheck } from "./rules/manifest-change.js";
 import { newIntegrationValidation } from "./rules/new-integration-validation.js";
 import { newPlatformValidation } from "./rules/new-platform-validation.js";
 import { noNewIntegrations } from "./rules/no-new-integrations.js";
@@ -72,6 +73,7 @@ export const homeAssistantCore: RepoManifest = {
     newIntegrationValidation,
     newPlatformValidation,
     configFlowTests,
+    manifestChangeCheck,
     forbiddenFiles({ base: "dev", files: coreForbiddenFiles }),
     integrationTransport,
     mentionCodeOwners({ pathPattern: componentCodeowners, domains }),

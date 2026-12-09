@@ -15,6 +15,10 @@ statuses:
     title: Config flow tests
     status: skip
     message: No new config flows added.
+  - id: manifest-change
+    title: Manifest
+    status: skip
+    message: No quality scale tier change.
   - id: forbidden-files
     title: Forbidden files
     status: pass

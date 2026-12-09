@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EventType } from "../../../../../src/github/engine/event.js";
 import { title as titleRule } from "../../../../../src/github/manifests/home-assistant-core/rules/title.js";
 import { createMockContext, mockPRFiles, runRule } from "../../../helpers/mock-context.js";
@@ -39,6 +39,74 @@ async function run({
 }
 
 describe("title", () => {
+  describe("quality scale", () => {
+    const HASSFEST_LIST = "script/hassfest/quality_scale.py";
+    const TIER_PATCH = '-  "quality_scale": "silver",\n+  "quality_scale": "gold",';
+    const FIRST_TIER_PATCH =
+      '-  "requirements": ["iometer==1"]\n+  "requirements": ["iometer==1"],\n+  "quality_scale": "gold"';
+    const fetchMock = vi.fn();
+
+    beforeEach(() => {
+      vi.stubGlobal("fetch", fetchMock);
+      fetchMock.mockResolvedValue({
+        ok: true,
+        json: async () => ({ domain: "iometer", name: "IOmeter (local)" }),
+      });
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      fetchMock.mockReset();
+    });
+
+    it.each([
+      ["a changed tier", [component("manifest.json", TIER_PATCH)]],
+      ["a first tier", [component("manifest.json", FIRST_TIER_PATCH)]],
+      [
+        "a first tier with the hassfest list",
+        [component("manifest.json", FIRST_TIER_PATCH), makeFile(HASSFEST_LIST)],
+      ],
+    ])("wants Set quality scale to <tier> in <integration> for %s", async (_name, files) => {
+      const text = "Set quality scale to gold in";
+      const expected = `${text} IOmeter (local)`;
+      expect(await run({ title: expected, files })).toMatchObject({ status: "pass" });
+
+      for (const title of ["Mark things as done", `${text} iometer`, `${text} IOmeter`]) {
+        const section = await run({ title, files });
+        expect(section?.status).toBe("fail");
+        expect(section?.message).toBe(`Rename this PR to \`${expected}\`.`);
+      }
+    });
+
+    it.each([
+      ["rule changes", [component("manifest.json", TIER_PATCH), component("quality_scale.yaml")]],
+      ["the hassfest list", [component("manifest.json", TIER_PATCH), makeFile(HASSFEST_LIST)]],
+      ["code", [component("manifest.json", TIER_PATCH), component("sensor.py")]],
+    ])("has no expected title for a tier change with %s", async (_name, files) => {
+      expect(await run({ title: "Add diagnostics", files })).toMatchObject({ status: "pass" });
+    });
+
+    it("accepts any name when the manifest can't be read", async () => {
+      fetchMock.mockResolvedValue({ ok: false, status: 404 });
+      const files = [component("manifest.json", TIER_PATCH)];
+      expect(await run({ title: "Set quality scale to gold in Foo", files })).toMatchObject({
+        status: "pass",
+      });
+    });
+
+    it.each([
+      ["rule changes", [component("quality_scale.yaml")]],
+      ["a new rules file", [component("quality_scale.yaml", "", "added"), makeFile(HASSFEST_LIST)]],
+      [
+        "a manifest without a tier change",
+        [component("manifest.json", '-  "name": "A"\n+  "name": "B"')],
+      ],
+      ["a new manifest", [component("manifest.json", TIER_PATCH, "added")]],
+    ])("has no expected title for %s", async (_name, files) => {
+      expect(await run({ title: "Add diagnostics", files })).toMatchObject({ status: "pass" });
+    });
+  });
+
   it.each([
     "Add diagnostics to Schlage",
     "Replace `foo` with `bar`",
