@@ -1613,3 +1613,281 @@ describe("status comment ownership", () => {
     );
   });
 });
+
+describe("quiet dashboard", () => {
+  function statusRule(
+    events: EventType | EventType[],
+    statuses: StatusSection[],
+    name = "check-rule",
+  ): Rule {
+    const eventList = Array.isArray(events) ? events : [events];
+    return {
+      name,
+      description: "",
+      statusSections: statuses.map(({ id, title }) => ({ id, title })),
+      events: on(eventList, async () => ({ statuses })),
+    };
+  }
+
+  function makeQuietGitHub() {
+    return createFakeGitHub({
+      pullRequest: {
+        number: 1,
+        node_id: "PR_NODE_1",
+        state: "open",
+        draft: false,
+        title: "Test PR",
+        body: "",
+        user: { login: "author" },
+        labels: [],
+        head: { sha: "abc123", ref: "feature" },
+        base: {
+          ref: "dev",
+          repo: {
+            name: "frontend",
+            full_name: "home-assistant/frontend",
+            owner: { login: "home-assistant" },
+          },
+        },
+      },
+    });
+  }
+
+  function makeContext(github: FakeGitHub, eventType: EventType, rules: Rule[]) {
+    return createMockContext({
+      registry: {
+        repositories: {
+          "home-assistant/frontend": { rules, commands: [], dashboard: "quiet" },
+        },
+      },
+      eventType,
+      github,
+      payload: {
+        repository: {
+          name: "frontend",
+          full_name: "home-assistant/frontend",
+          owner: { login: "home-assistant" },
+        },
+      },
+    });
+  }
+
+  it("stays silent on PR open when all checks pass or skip, while writing the commit status", async () => {
+    const github = createFakeGitHub();
+    const rule = statusRule(EventType.PULL_REQUEST_OPENED, [
+      { id: "cla", title: "CLA", status: "pass", message: "Signed." },
+      { id: "links", title: "Links", status: "skip", message: "None." },
+    ]);
+
+    await dispatch(makeContext(github, EventType.PULL_REQUEST_OPENED, [rule]));
+
+    expect(github.issues.createComment).not.toHaveBeenCalled();
+    expect(github.issues.updateComment).not.toHaveBeenCalled();
+    expect(github.pulls.get).not.toHaveBeenCalled();
+    expect(github.repos.createCommitStatus).toHaveBeenCalledWith(
+      expect.objectContaining({
+        context: "ha-bot",
+        state: "success",
+        description: "All checks passed (1 skipped)",
+      }),
+    );
+    expect(github.repos.createCommitStatus.mock.calls[0][0]).not.toHaveProperty("target_url");
+  });
+
+  it("writes a passing commit status on PR open even when no rules emit statuses", async () => {
+    const github = createFakeGitHub();
+
+    await dispatch(makeContext(github, EventType.PULL_REQUEST_OPENED, []));
+
+    expect(github.issues.createComment).not.toHaveBeenCalled();
+    expect(github.repos.createCommitStatus).toHaveBeenCalledWith(
+      expect.objectContaining({
+        context: "ha-bot",
+        state: "success",
+        description: "All checks passed",
+      }),
+    );
+  });
+
+  it("posts the dashboard, links commit status, and drafts when a check fails", async () => {
+    const github = createFakeGitHub();
+    const rule = statusRule(EventType.PULL_REQUEST_OPENED, [
+      { id: "cla", title: "CLA", status: "fail", message: "Sign the CLA." },
+    ]);
+
+    await dispatch(makeContext(github, EventType.PULL_REQUEST_OPENED, [rule]));
+
+    expect(github.issues.createComment).toHaveBeenCalledTimes(1);
+    expect(github.issues.updateComment).toHaveBeenCalledTimes(1);
+    expect(github.repos.createCommitStatus).toHaveBeenCalledWith(
+      expect.objectContaining({
+        context: "ha-bot",
+        state: "failure",
+        description: "1 check failing",
+        target_url: expect.stringContaining("#issuecomment-"),
+      }),
+    );
+    expect(github.graphql).toHaveBeenCalledWith(
+      expect.stringContaining("convertPullRequestToDraft"),
+      expect.anything(),
+    );
+  });
+
+  it("posts the dashboard when a check warns", async () => {
+    const github = createFakeGitHub();
+    const rule = statusRule(EventType.PULL_REQUEST_OPENED, [
+      { id: "links", title: "Belongs together", status: "warn", message: "One-way link." },
+    ]);
+
+    await dispatch(makeContext(github, EventType.PULL_REQUEST_OPENED, [rule]));
+
+    expect(github.issues.createComment).toHaveBeenCalledTimes(1);
+    expect(github.repos.createCommitStatus).toHaveBeenCalledWith(
+      expect.objectContaining({
+        context: "ha-bot",
+        state: "success",
+        description: "All checks passed (1 warning)",
+        target_url: expect.stringContaining("#issuecomment-"),
+      }),
+    );
+    expect(github.graphql).not.toHaveBeenCalled();
+  });
+
+  it("baselines via ON_DEMAND on synchronize when no comment exists and stays silent if all pass", async () => {
+    const github = makeQuietGitHub();
+    const claRule = statusRule(
+      [EventType.PULL_REQUEST_SYNCHRONIZE, EventType.ON_DEMAND],
+      [{ id: "cla", title: "CLA", status: "pass", message: "Signed." }],
+      "cla",
+    );
+    const linksRule = statusRule(
+      [EventType.PULL_REQUEST_OPENED, EventType.ON_DEMAND],
+      [{ id: "links", title: "Belongs together", status: "skip", message: "None." }],
+      "belongs-together",
+    );
+
+    await dispatch(makeContext(github, EventType.PULL_REQUEST_SYNCHRONIZE, [claRule, linksRule]));
+
+    expect(github.issues.createComment).not.toHaveBeenCalled();
+    expect(github.repos.createCommitStatus).toHaveBeenCalledTimes(1);
+    expect(github.repos.createCommitStatus).toHaveBeenCalledWith(
+      expect.objectContaining({
+        context: "ha-bot",
+        state: "success",
+        description: "All checks passed (1 skipped)",
+      }),
+    );
+  });
+
+  it("does not publish a green status from a partial edit when another rule is failing", async () => {
+    const github = makeQuietGitHub();
+    const linksRule = statusRule(
+      [EventType.PULL_REQUEST_EDITED, EventType.ON_DEMAND],
+      [{ id: "links", title: "Belongs together", status: "skip", message: "None." }],
+      "belongs-together",
+    );
+    const claRule = statusRule(
+      [EventType.PULL_REQUEST_OPENED, EventType.ON_DEMAND],
+      [{ id: "cla", title: "CLA", status: "fail", message: "Sign the CLA." }],
+      "cla",
+    );
+
+    await dispatch(makeContext(github, EventType.PULL_REQUEST_EDITED, [linksRule, claRule]));
+
+    expect(github.issues.createComment).toHaveBeenCalledTimes(1);
+    expect(github.repos.createCommitStatus).toHaveBeenCalledWith(
+      expect.objectContaining({
+        context: "ha-bot",
+        state: "failure",
+        description: "1 check failing",
+      }),
+    );
+    expect(github.repos.createCommitStatus).not.toHaveBeenCalledWith(
+      expect.objectContaining({ state: "success" }),
+    );
+    expect(github.graphql).toHaveBeenCalledWith(
+      expect.stringContaining("convertPullRequestToDraft"),
+      expect.anything(),
+    );
+  });
+
+  it("posts the dashboard when a later event introduces a pending check", async () => {
+    const github = makeQuietGitHub();
+    const rule = statusRule(
+      [EventType.PULL_REQUEST_LABELED, EventType.ON_DEMAND],
+      [
+        {
+          id: "blocking-label-wait-for-backend",
+          title: "Blocking: wait for backend",
+          status: "pending",
+          message: "Waiting on backend.",
+        },
+      ],
+    );
+
+    await dispatch(makeContext(github, EventType.PULL_REQUEST_LABELED, [rule]));
+
+    expect(github.issues.createComment).toHaveBeenCalledTimes(1);
+    expect(github.repos.createCommitStatus).toHaveBeenCalledWith(
+      expect.objectContaining({
+        context: "ha-bot",
+        state: "failure",
+        description: "1 check waiting",
+        target_url: expect.stringContaining("#issuecomment-"),
+      }),
+    );
+    expect(github.graphql).not.toHaveBeenCalled();
+  });
+
+  it("updates an existing dashboard comment once all checks pass", async () => {
+    const github = createFakeGitHub();
+    const failing = { id: "cla", title: "CLA", status: "fail" as const, message: "Sign." };
+    github.comments.push({
+      id: 42,
+      html_url: "https://github.com/home-assistant/frontend/pull/1#issuecomment-42",
+      user: { login: BOT_LOGIN },
+      body: renderStatus([failing], "home-assistant/frontend"),
+    });
+    const rule = statusRule(EventType.PULL_REQUEST_SYNCHRONIZE, [
+      { id: "cla", title: "CLA", status: "pass", message: "Signed." },
+    ]);
+
+    await dispatch(makeContext(github, EventType.PULL_REQUEST_SYNCHRONIZE, [rule]));
+
+    expect(github.issues.createComment).not.toHaveBeenCalled();
+    expect(github.issues.updateComment).toHaveBeenCalledWith(
+      expect.objectContaining({
+        comment_id: 42,
+        body: expect.stringContaining("Everything's in order!"),
+      }),
+    );
+    expect(github.repos.createCommitStatus).toHaveBeenCalledWith(
+      expect.objectContaining({
+        context: "ha-bot",
+        state: "success",
+        target_url: "https://github.com/home-assistant/frontend/pull/1#issuecomment-42",
+      }),
+    );
+  });
+
+  it("skips rewriting an unchanged quiet commit status when target_url is null", async () => {
+    const github = createFakeGitHub();
+    github.repos.listCommitStatusesForRef.mockResolvedValue({
+      data: [
+        {
+          context: "ha-bot",
+          state: "success",
+          description: "All checks passed",
+          target_url: null,
+        },
+      ],
+    });
+    const rule = statusRule(EventType.ON_DEMAND, [
+      { id: "cla", title: "CLA", status: "pass", message: "Signed." },
+    ]);
+
+    await dispatch(makeContext(github, EventType.ON_DEMAND, [rule]));
+
+    expect(github.repos.createCommitStatus).not.toHaveBeenCalled();
+  });
+});
