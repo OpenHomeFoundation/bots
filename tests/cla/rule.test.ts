@@ -231,6 +231,44 @@ describe("cla legacy mode (repo without a dashboard)", () => {
     expect(result?.labels).toEqual(["cla-needed"]);
   });
 
+  it.each([
+    ["an unsigned author", userCommit("b1", "bob")],
+    ["an unlinked commit", { sha: "deadbeef123", author: null }],
+  ])("drafts the PR for %s", async (_name, commit) => {
+    const rule = claCheck(() => fakeStore([]));
+    const result = await runRule(rule, claContext({ commits: [commit], dashboard: false }));
+
+    expect(result?.effects).toContainEqual({ type: "convertToDraft" });
+  });
+
+  it("drafts again when an unsigned PR is marked ready for review", async () => {
+    const rule = claCheck(() => fakeStore([]));
+    const result = await runRule(
+      rule,
+      claContext({
+        commits: [userCommit("b1", "bob")],
+        eventType: EventType.PULL_REQUEST_READY_FOR_REVIEW,
+        dashboard: false,
+      }),
+    );
+
+    expect(result?.effects).toContainEqual({ type: "convertToDraft" });
+  });
+
+  it("leaves a ready-for-review event on a dashboard repo to the engine", async () => {
+    const rule = claCheck(() => fakeStore([]));
+    const result = await runRule(
+      rule,
+      claContext({
+        commits: [userCommit("b1", "bob")],
+        eventType: EventType.PULL_REQUEST_READY_FOR_REVIEW,
+      }),
+    );
+
+    expect(result?.sections ?? []).toEqual([]);
+    expect(result?.effects ?? []).toEqual([]);
+  });
+
   it("reports unlinked commits with the walkthrough comment and a failing status", async () => {
     const rule = claCheck(() => fakeStore([]));
     const result = await runRule(
@@ -269,6 +307,7 @@ describe("cla legacy mode (repo without a dashboard)", () => {
       targetUrl: undefined,
     });
     expect(result?.effects.find((e) => e.type === "commentOnce")).toBeUndefined();
+    expect(result?.effects).not.toContainEqual({ type: "convertToDraft" });
     expect(result?.labels).toBeUndefined();
   });
 });

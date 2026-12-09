@@ -74,7 +74,7 @@ describe("org fallback", () => {
     expect(repoConfig.commands).toEqual([]);
   });
 
-  it("gates an unsigned contributor's PR with the cla-bot status, never a dashboard", async () => {
+  it("gates and drafts an unsigned contributor's PR with the cla-bot status, never a dashboard", async () => {
     const harness = createE2EHarness({ config: registryConfig });
     harness.github.pulls.listCommits.mockResolvedValue({
       data: [
@@ -115,6 +115,10 @@ describe("org fallback", () => {
       expect.stringContaining(CLA_COMMENT_MARKER),
     ]);
     expect(harness.github.comments.some((c) => isStatusComment(c.body))).toBe(false);
+    expect(harness.github.graphql).toHaveBeenCalledWith(
+      expect.stringContaining("convertPullRequestToDraft"),
+      { id: "PR_1" },
+    );
   });
 
   it("drafts an esphome.io PR on a member's changes-requested review", async () => {
