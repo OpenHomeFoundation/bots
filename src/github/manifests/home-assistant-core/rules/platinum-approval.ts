@@ -89,17 +89,21 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | 
     };
   }
 
-  // A member's code-quality change only warns. Otherwise reviewer-actionable,
-  // not author-actionable: `pending` blocks the merge without drafting the PR,
-  // which would hide it from the review queue and make the approval it's
-  // waiting for impossible.
-  const relaxed =
-    corePRTemplate.read(await ctx.target.body()).typeOfChange.checkboxes.codeQuality.ticked &&
-    (await ctx.hasMember(author));
+  // A dependency upgrade or a member's code-quality change only warns.
+  // Otherwise reviewer-actionable, not author-actionable: `pending` blocks the
+  // merge without drafting the PR, which would hide it from the review queue
+  // and make the approval it's waiting for impossible.
+  const { dependency, codeQuality } = corePRTemplate.read(await ctx.target.body()).typeOfChange
+    .checkboxes;
+  const relaxed = dependency.ticked
+    ? "dependency upgrade"
+    : codeQuality.ticked && (await ctx.hasMember(author))
+      ? "member's code-quality change"
+      : undefined;
   return {
     status: relaxed ? "warn" : "pending",
     message: relaxed
-      ? `Code owner approval not required for ${nameList(missing)}: member's code-quality change.`
+      ? `Code owner approval not required for ${nameList(missing)}: ${relaxed}.`
       : `Waiting for ${nameList(missing)} code owner approval${missing.length > 1 ? "s" : ""}.`,
     ...((await ctx.target.labels()).includes(CoreLabel.CODE_OWNER_APPROVED)
       ? { effects: [{ type: "removeLabels", labels: [CoreLabel.CODE_OWNER_APPROVED] }] }

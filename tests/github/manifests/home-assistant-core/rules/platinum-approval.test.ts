@@ -196,6 +196,19 @@ describe("platinum-approval", () => {
     expect(result?.section?.status).toBe("warn");
   });
 
+  it("only warns on a dependency upgrade, whoever the author", async () => {
+    const result = await setup({
+      files: touching("hue"),
+      body: "## Type of change\n- [x] Dependency upgrade",
+      labels: ["code-owner-approved"],
+    });
+    expect(result?.section?.status).toBe("warn");
+    expect(result?.section?.message).toBe(
+      "Code owner approval not required for Hue: dependency upgrade.",
+    );
+    expect(result?.removeLabels).toContain("code-owner-approved");
+  });
+
   it.each([
     "## Type of change\n- [x] New feature (which adds functionality to an existing integration)",
     "## Type of change\n- [x] Developer tooling (CI, GitHub workflows, linters and checkers, scripts, AI instructions, code owners)",
