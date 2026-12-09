@@ -78,6 +78,7 @@ type HandledEvent =
   | EventType.PULL_REQUEST_REOPENED
   | EventType.PULL_REQUEST_SYNCHRONIZE
   | EventType.PULL_REQUEST_LABELED
+  | EventType.PULL_REQUEST_READY_FOR_REVIEW
   | EventType.ON_DEMAND;
 
 function signLink(ctx: RuleContext<HandledEvent>): string {
@@ -197,10 +198,15 @@ export function claCheck(getStore: (env: Env) => ClaStore | undefined): Rule {
    * - **Modern** (dashboard repos): the outcome is a check row; the engine
    *   owns the aggregate commit status and draft-on-failure.
    * - **Legacy**: the rule owns its merge gate (`cla-bot` commit status) and
-   *   explains failures in a one-time comment, like the legacy bot did.
+   *   explains failures in a one-time comment, like the legacy bot did. It
+   *   also drafts the PR itself, as no engine does that here.
    */
   async function handle(ctx: RuleContext<HandledEvent>): Promise<RuleOutput | undefined> {
     if ((await ctx.target.state()) !== "open") return;
+    // The engine re-drafts a failing dashboard PR that goes ready on its own.
+    if (ctx.event.type === EventType.PULL_REQUEST_READY_FOR_REVIEW && ctx.repoConfig.dashboard) {
+      return;
+    }
     const outcome = await evaluate(ctx);
     if (!outcome) return;
 
@@ -221,12 +227,15 @@ export function claCheck(getStore: (env: Env) => ClaStore | undefined): Rule {
       description: outcome.summary,
       targetUrl: outcome.status === "pass" ? undefined : signLink(ctx),
     });
-    if (outcome.status !== "pass" && !outcome.comment) {
-      effects.push({
-        type: "commentOnce",
-        marker: CLA_COMMENT_MARKER,
-        body: legacyClaComment(outcome.message),
-      });
+    if (outcome.status !== "pass") {
+      effects.push({ type: "convertToDraft" });
+      if (!outcome.comment) {
+        effects.push({
+          type: "commentOnce",
+          marker: CLA_COMMENT_MARKER,
+          body: legacyClaComment(outcome.message),
+        });
+      }
     }
     return { effects };
   }
@@ -243,6 +252,7 @@ export function claCheck(getStore: (env: Env) => ClaStore | undefined): Rule {
         EventType.PULL_REQUEST_REOPENED,
         EventType.PULL_REQUEST_SYNCHRONIZE,
         EventType.PULL_REQUEST_LABELED,
+        EventType.PULL_REQUEST_READY_FOR_REVIEW,
         EventType.ON_DEMAND,
       ],
       handle,
