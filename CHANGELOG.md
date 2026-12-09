@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.13.0](https://github.com/OpenHomeFoundation/bots/compare/v0.12.0...v0.13.0) (2026-12-09)
+
+
+### ✨ New features
+
+* add devcontainer setup ([#215](https://github.com/OpenHomeFoundation/bots/issues/215)) ([2ec64b6](https://github.com/OpenHomeFoundation/bots/commit/2ec64b68e8c3150ecfd8f13b4b47ecc5766de48a))
+* add VSCode tasks ([#216](https://github.com/OpenHomeFoundation/bots/issues/216)) ([43c8911](https://github.com/OpenHomeFoundation/bots/commit/43c8911a5feeb976abbeb5eb45ee17de0059b9d9))
+* **cla:** draft PRs that fail the CLA check without a dashboard ([#228](https://github.com/OpenHomeFoundation/bots/issues/228)) ([8ca30d7](https://github.com/OpenHomeFoundation/bots/commit/8ca30d749c42c507ea7e4cc82561dc4f8204a53a))
+* **core:** close PRs that add a new integration ([#212](https://github.com/OpenHomeFoundation/bots/issues/212)) ([6ffbdce](https://github.com/OpenHomeFoundation/bots/commit/6ffbdceea3a7a2e422ac7b1882a1c7406f3a2a4d))
+* **core:** relax code-owner approval for dependency upgrades ([#229](https://github.com/OpenHomeFoundation/bots/issues/229)) ([96f742a](https://github.com/OpenHomeFoundation/bots/commit/96f742a720b0347e4043c9de6d262287af114692))
+* **github:** add a manifest for android ([#217](https://github.com/OpenHomeFoundation/bots/issues/217)) ([feadc73](https://github.com/OpenHomeFoundation/bots/commit/feadc73d5214034e32c13f810b0b4d9a1640a26d))
+* **github:** add a manifest for the companion docs ([#218](https://github.com/OpenHomeFoundation/bots/issues/218)) ([87175c4](https://github.com/OpenHomeFoundation/bots/commit/87175c479ac51df573cc4b5d8f6f7c94eed83f8e))
+* **github:** require the PR template sections on core  ([#150](https://github.com/OpenHomeFoundation/bots/issues/150)) ([3ffcba1](https://github.com/OpenHomeFoundation/bots/commit/3ffcba17e629988b48c6eea19b9a9f61102054d6))
+
+
+### 🚀 Enhancements
+
+* **github:** keep each repo's label names in labels.ts ([#214](https://github.com/OpenHomeFoundation/bots/issues/214)) ([91471c6](https://github.com/OpenHomeFoundation/bots/commit/91471c671cb3ec28edf6378a1337fb057063d735))
+
 ## [0.12.0](https://github.com/OpenHomeFoundation/bots/compare/v0.11.0...v0.12.0) (2026-12-07)
 
 
