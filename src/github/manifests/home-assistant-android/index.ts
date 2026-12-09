@@ -9,6 +9,7 @@ import {
   HomeAssistantRepository,
   homeAssistantLinkRules,
   homeAssistantOrgRules,
+  homeAssistantSiblingRules,
 } from "../home-assistant-org.js";
 import type { RepoManifest } from "../types.js";
 import { AndroidLabel } from "./labels.js";
@@ -23,6 +24,7 @@ export const homeAssistantAndroid: RepoManifest = {
   rules: [
     // Related PRs
     ...homeAssistantLinkRules,
+    ...homeAssistantSiblingRules,
 
     // Mergeability
     mergeConflict,
