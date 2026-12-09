@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { EventType } from "../../../../../src/github/engine/event.js";
 import { noNewIntegrations } from "../../../../../src/github/manifests/home-assistant-core/rules/no-new-integrations.js";
-import { createMockContext, mockPRFiles, runRule } from "../../../helpers/mock-context.js";
+import {
+  createFakeGitHub,
+  createMockContext,
+  mockPRFiles,
+  runRule,
+} from "../../../helpers/mock-context.js";
 
 function makeFile(filename: string, status = "added") {
   return {
@@ -31,11 +36,16 @@ interface Options {
   labels?: string[];
   /** The label a labeled/unlabeled event is about. */
   label?: string;
+  /** The author is a member of the organization. */
+  member?: boolean;
 }
 
 function run(options: Options = {}) {
+  const github = createFakeGitHub();
+  if (options.member) github.orgs.checkMembershipForUser.mockResolvedValue({ status: 204 });
   const context = createMockContext({
     eventType: options.eventType ?? EventType.PULL_REQUEST_OPENED,
+    github,
     payload: {
       ...(options.label ? { label: { name: options.label } } : {}),
       pull_request: {
@@ -77,6 +87,21 @@ describe("no-new-integrations", () => {
 
     expect(result?.section?.status).toBe("pass");
     expect(result?.effects).toEqual([]);
+  });
+
+  it("only warns a member and asks for the label", async () => {
+    const result = await run({ member: true });
+
+    expect(result?.section).toMatchObject({ id: "no-new-integrations", status: "warn" });
+    expect(result?.section?.message).toContain("`mydevice`");
+    expect(result?.section?.message).toContain("please add the `curated` label");
+    expect(result?.effects).toEqual([]);
+  });
+
+  it("passes a member's PR once it has the label", async () => {
+    const result = await run({ member: true, labels: ["curated"] });
+
+    expect(result?.section?.status).toBe("pass");
   });
 
   it("closes a PR again when it is reopened without the label", async () => {

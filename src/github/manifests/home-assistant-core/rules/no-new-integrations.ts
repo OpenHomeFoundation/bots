@@ -36,6 +36,16 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | 
   }
 
   const added = LIST.format(domains);
+  // Curated integrations are brought in by members, who can set the label themselves.
+  if (await ctx.hasMember(await ctx.target.authorLogin())) {
+    return {
+      status: "warn",
+      message:
+        `This PR adds ${added}. New integrations only come into Home Assistant Core through ` +
+        `curation: please add the \`${CURATED_LABEL}\` label.`,
+    };
+  }
+
   return {
     status: "fail",
     message:
@@ -69,7 +79,7 @@ export const noNewIntegrations = check({
   waivableBy: "member",
   description:
     "Closes PRs that add a new integration with an explanation, unless a maintainer added the " +
-    `\`${CURATED_LABEL}\` label`,
+    `\`${CURATED_LABEL}\` label. A member's PR is not closed: it gets a warning asking for the label`,
   events: [
     EventType.PULL_REQUEST_OPENED,
     EventType.PULL_REQUEST_REOPENED,
