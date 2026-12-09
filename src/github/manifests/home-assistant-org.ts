@@ -24,6 +24,7 @@ export enum HomeAssistantRepository {
   FRONTEND = "home-assistant/frontend",
   HOME_ASSISTANT_IO = "home-assistant/home-assistant.io",
   IOS = "home-assistant/iOS",
+  MOBILE_APPS_FCM_PUSH = "home-assistant/mobile-apps-fcm-push",
   MY_HOME_ASSISTANT = "home-assistant/my.home-assistant.io",
   OPERATING_SYSTEM = "home-assistant/operating-system",
   SUPERVISED_INSTALLER = "home-assistant/supervised-installer",
