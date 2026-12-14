@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.13.0](https://github.com/OpenHomeFoundation/bots/compare/v0.12.0...v0.13.0) (2026-12-14)
+
+
+### ✨ New features
+
+* add devcontainer setup ([#215](https://github.com/OpenHomeFoundation/bots/issues/215)) ([2ec64b6](https://github.com/OpenHomeFoundation/bots/commit/2ec64b68e8c3150ecfd8f13b4b47ecc5766de48a))
+* add VSCode tasks ([#216](https://github.com/OpenHomeFoundation/bots/issues/216)) ([43c8911](https://github.com/OpenHomeFoundation/bots/commit/43c8911a5feeb976abbeb5eb45ee17de0059b9d9))
+* **cla:** draft PRs that fail the CLA check without a dashboard ([#228](https://github.com/OpenHomeFoundation/bots/issues/228)) ([8ca30d7](https://github.com/OpenHomeFoundation/bots/commit/8ca30d749c42c507ea7e4cc82561dc4f8204a53a))
+* **core:** close PRs that add a new integration ([#212](https://github.com/OpenHomeFoundation/bots/issues/212)) ([6ffbdce](https://github.com/OpenHomeFoundation/bots/commit/6ffbdceea3a7a2e422ac7b1882a1c7406f3a2a4d))
+* **core:** relax code-owner approval for dependency upgrades ([#229](https://github.com/OpenHomeFoundation/bots/issues/229)) ([96f742a](https://github.com/OpenHomeFoundation/bots/commit/96f742a720b0347e4043c9de6d262287af114692))
+* **github:** add a manifest for android ([#217](https://github.com/OpenHomeFoundation/bots/issues/217)) ([feadc73](https://github.com/OpenHomeFoundation/bots/commit/feadc73d5214034e32c13f810b0b4d9a1640a26d))
+* **github:** add a manifest for the companion docs ([#218](https://github.com/OpenHomeFoundation/bots/issues/218)) ([87175c4](https://github.com/OpenHomeFoundation/bots/commit/87175c479ac51df573cc4b5d8f6f7c94eed83f8e))
+* **github:** add a manifest for the mobile apps push server ([#226](https://github.com/OpenHomeFoundation/bots/issues/226)) ([b9a9f77](https://github.com/OpenHomeFoundation/bots/commit/b9a9f773aa09d9c64b09fa1ad85ecd1d9875cc2d))
+* **github:** check the AI policy and AI usage boxes on android ([#224](https://github.com/OpenHomeFoundation/bots/issues/224)) ([8c0541d](https://github.com/OpenHomeFoundation/bots/commit/8c0541def4ccc66e681c1c7bac96b9b7487c07f6))
+* **github:** check the merge target of android PRs ([#219](https://github.com/OpenHomeFoundation/bots/issues/219)) ([a7e0298](https://github.com/OpenHomeFoundation/bots/commit/a7e029812e35e8318b0738fae3352c31053ab4a6))
+* **github:** hold android and push server PRs until both are approved ([#227](https://github.com/OpenHomeFoundation/bots/issues/227)) ([658a090](https://github.com/OpenHomeFoundation/bots/commit/658a09028a8f04419cd6efa4c1cd8e255fbed6a7))
+* **github:** hold android PRs that wait for the next release ([#220](https://github.com/OpenHomeFoundation/bots/issues/220)) ([221958b](https://github.com/OpenHomeFoundation/bots/commit/221958b7613c68ae613a9e85b6b40e0d544f9e29))
+* **github:** require the PR template sections on android ([#223](https://github.com/OpenHomeFoundation/bots/issues/223)) ([05d1a73](https://github.com/OpenHomeFoundation/bots/commit/05d1a731b4e208ec70f8527ba151341013e137b8))
+* **github:** require the PR template sections on core  ([#150](https://github.com/OpenHomeFoundation/bots/issues/150)) ([3ffcba1](https://github.com/OpenHomeFoundation/bots/commit/3ffcba17e629988b48c6eea19b9a9f61102054d6))
+* **github:** surface merge conflicts on android PRs ([#225](https://github.com/OpenHomeFoundation/bots/issues/225)) ([3c6fb69](https://github.com/OpenHomeFoundation/bots/commit/3c6fb69985ff4b93060b4ede65b131d83dd1ebe7))
+* **io:** label the new connectivity, AI and link sections ([#233](https://github.com/OpenHomeFoundation/bots/issues/233)) ([cd51d5e](https://github.com/OpenHomeFoundation/bots/commit/cd51d5e1e8bc31baba854401a36bfe9296c8446d))
+
+
+### 🚀 Enhancements
+
+* **github:** keep each repo's label names in labels.ts ([#214](https://github.com/OpenHomeFoundation/bots/issues/214)) ([91471c6](https://github.com/OpenHomeFoundation/bots/commit/91471c671cb3ec28edf6378a1337fb057063d735))
+
+
+### 🧰 Maintenance
+
+* **deps:** update github-actions ([#232](https://github.com/OpenHomeFoundation/bots/issues/232)) ([b7e0558](https://github.com/OpenHomeFoundation/bots/commit/b7e0558548be58a43b2de90711bddca7bb5ff918))
+* **deps:** update node.js to 86e5f87 ([#231](https://github.com/OpenHomeFoundation/bots/issues/231)) ([6230701](https://github.com/OpenHomeFoundation/bots/commit/62307017494c6ce10748b7b06b6b3a09f9fad9c4))
+
 ## [0.12.0](https://github.com/OpenHomeFoundation/bots/compare/v0.11.0...v0.12.0) (2026-12-07)
 
 
