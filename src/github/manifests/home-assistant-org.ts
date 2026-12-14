@@ -73,7 +73,7 @@ const FOLLOWS = pairedRepos([
  * from both sides; any two repos listed neither here nor in {@link FOLLOWS}
  * don't pair.
  */
-const MERGED_TOGETHER = pairedRepos([[MOBILE_APPS_FCM_PUSH, [ANDROID, IOS]]]);
+const MERGED_TOGETHER = pairedRepos([[MOBILE_APPS_FCM_PUSH, [ANDROID]]]);
 
 /** Where home-assistant PR templates list the PRs that belong together. */
 export const homeAssistantPrLinks: PrLinks = {
