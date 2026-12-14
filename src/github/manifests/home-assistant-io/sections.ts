@@ -6,7 +6,7 @@
  */
 export const SECTIONS: Record<string, string[]> = {
   "section: ai": ["docs/ai"],
-  "section: apps": ["apps", "docs/apps-and-integrations"],
+  "section: apps": ["docs/apps-and-integrations"],
   "section: authentication": ["docs/authentication", "docs/locked_out"],
   "section: automation": [
     "actions",
@@ -16,7 +16,6 @@ export const SECTIONS: Record<string, string[]> = {
     "docs/blueprint",
     "docs/scene",
     "docs/script",
-    "docs/scripts",
     "triggers",
   ],
   "section: blog": ["blog"],
