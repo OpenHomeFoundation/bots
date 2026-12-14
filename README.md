@@ -97,7 +97,7 @@ Open or label a PR/issue on your fork and the delivery should flow smee → serv
 
 ### Capturing fixtures
 
-`mise run capture` runs a standalone server that records real GitHub deliveries into scrubbed test fixtures — point the same smee tunnel at it instead of the dev server. See `scripts/capture-webhooks.ts` for the workflow.
+`mise run capture` runs a standalone server that records real GitHub deliveries into scrubbed test fixtures — point the same smee tunnel at it instead of the dev server. See `script/capture-webhooks.ts` for the workflow.
 
 ## Health and version endpoints
 

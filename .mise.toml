@@ -75,7 +75,7 @@ run = "pnpm run scrub"
 [tasks.capture-discord]
 description = "Capture Discord gateway fixtures (needs DISCORD_TOKEN)"
 depends = ["build"]
-run = "node scripts/capture-discord.ts"
+run = "node script/capture-discord.ts"
 
 [tasks.sync-templates]
 description = "Vendor the upstream PR templates and re-render fixture bodies"

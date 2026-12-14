@@ -45,7 +45,7 @@ jobs:
         run: pnpm run build
 
       - name: List uncovered sections
-        run: node scripts/check-io-sections.ts > "$RUNNER_TEMP/sections.md"
+        run: node script/check-io-sections.ts > "$RUNNER_TEMP/sections.md"
 
       - name: Open, update or close the tracking issue
         env:
