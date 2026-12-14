@@ -23,6 +23,7 @@ export interface PullRequestSeed {
   body?: string | null;
   authorLogin?: string;
   authorIsBot?: boolean;
+  createdAt?: string;
   assigneeLogins?: string[];
   draft?: boolean;
   headSha?: string;
@@ -120,6 +121,11 @@ export class PullRequest {
   /** Whether a GitHub App opened the PR, as opposed to a user account. */
   authorIsBot(): Promise<boolean> {
     return this.coreField(this.seed.authorIsBot, (pr) => pr.user?.type === "Bot");
+  }
+
+  /** When the PR was opened, as an ISO 8601 timestamp. */
+  createdAt(): Promise<string> {
+    return this.coreField(this.seed.createdAt, (pr) => pr.created_at);
   }
 
   assigneeLogins(): Promise<string[]> {
