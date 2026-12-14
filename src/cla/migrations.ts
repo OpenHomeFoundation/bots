@@ -7,9 +7,9 @@ import { createClaDb, SIGNATURE_FIELDS } from "./store.js";
 
 /**
  * CLA schema migrations, applied in the background at startup (`main.ts`,
- * retried until they succeed) and by the backfill script. Defined in code
- * rather than as files so the migration set travels inside the build output —
- * no migration directory to ship alongside `dist/`.
+ * retried until they succeed). Defined in code rather than as files so the
+ * migration set travels inside the build output — no migration directory to
+ * ship alongside `dist/`.
  *
  * Kysely tracks applied names in a `kysely_migration` table; entries here are
  * append-only and run in key order.
@@ -44,8 +44,7 @@ const migrations: Record<string, Migration> = {
 /**
  * Bring the CLA database up to date. A no-op when the database URL is absent
  * (CLA disabled); throws when a migration fails or the database is
- * unreachable. The backfill script calls it directly and stops on failure;
- * the boot path goes through `migrateClaDatabaseWithRetry`.
+ * unreachable. The boot path goes through `migrateClaDatabaseWithRetry`.
  */
 export async function migrateClaDatabase(env: Pick<Env, "CLA_DATABASE_URL">): Promise<void> {
   if (!env.CLA_DATABASE_URL) return;
