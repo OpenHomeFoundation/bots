@@ -40,6 +40,7 @@ function prPayload(overrides: Record<string, unknown> = {}) {
       merged: false,
       merged_at: null,
       state: "open",
+      created_at: "2026-12-01T00:00:00Z",
     },
     ...overrides,
   } as unknown as WebhookEventPayload;
@@ -68,6 +69,7 @@ describe("contextFromWebhook", () => {
     expect(await pr.headSha()).toBe("abc123");
     expect(await pr.baseRef()).toBe("dev");
     expect(await pr.merged()).toBe(false);
+    expect(await pr.createdAt()).toBe("2026-12-01T00:00:00Z");
     expect(github.pulls.get).not.toHaveBeenCalled();
   });
 

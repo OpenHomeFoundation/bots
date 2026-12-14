@@ -5,6 +5,9 @@ import { androidPRTemplate } from "../pr-template.js";
 
 const SECTION = androidPRTemplate.sections.checklist;
 
+/** When android's PR template got its AI boxes (home-assistant/android#7222). */
+const AI_BOXES_SINCE = "2026-07-22T06:12:45Z";
+
 type HandledEvent =
   | EventType.PULL_REQUEST_OPENED
   | EventType.PULL_REQUEST_REOPENED
@@ -25,6 +28,15 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome> {
   const { aiPolicy, aiNotUsed, aiAssisted, aiGenerated } = checkboxes;
   const picked = [aiNotUsed, aiAssisted, aiGenerated].filter((box) => box.ticked);
   const where = `in the **${SECTION.heading}** section of the PR description`;
+
+  // A description from an earlier template has no AI boxes to check.
+  const untouched = !aiPolicy.ticked && picked.length === 0;
+  if (untouched && (await ctx.target.createdAt()) < AI_BOXES_SINCE) {
+    return {
+      status: "skip",
+      message: "Not checked: this PR was opened before the template asked about AI usage.",
+    };
+  }
 
   const problems: string[] = [];
   if (!aiPolicy.ticked) {

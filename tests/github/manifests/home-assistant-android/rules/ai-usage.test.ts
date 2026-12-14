@@ -12,10 +12,10 @@ const GENERATED =
 const AI_POLICY =
   "I have read the [Open Home Foundation AI Policy](https://contributors.home-assistant.io/start/ai-policy/).";
 
-function run(body: string) {
+function run(body: string, createdAt = "2026-12-01T00:00:00Z") {
   const context = createMockContext({
     eventType: EventType.PULL_REQUEST_OPENED,
-    payload: { pull_request: { body } },
+    payload: { pull_request: { body, created_at: createdAt } },
   });
   return runRule(aiUsage, context);
 }
@@ -75,6 +75,24 @@ describe("android ai-usage", () => {
     const result = await run("## Summary\n\nFix the thing that was broken.");
 
     expect(result?.section?.status).toBe("skip");
+  });
+
+  describe("on a PR opened before the template had AI boxes", () => {
+    const BEFORE = "2026-07-11T09:00:00Z";
+
+    it("is skipped while no AI box is checked", async () => {
+      const result = await run("## Summary\n\nFix it.\n\n## Checklist\n\n- [x] Tested.", BEFORE);
+
+      expect(result?.section?.status).toBe("skip");
+      expect(result?.section?.message).toContain("opened before the template asked");
+    });
+
+    it("is checked once the description has an AI box checked", async () => {
+      const result = await run(renderPRTemplate(TEMPLATE, { check: [AI_POLICY] }), BEFORE);
+
+      expect(result?.section?.status).toBe("fail");
+      expect(result?.section?.message).toContain("check the box that describes AI usage");
+    });
   });
 
   it("is excluded from bot senders by the dispatcher", () => {

@@ -300,6 +300,7 @@ interface PullRequestLike {
   labels?: { name: string }[];
   body?: string | null;
   user?: { login: string; type?: string } | null;
+  created_at?: string;
   assignees?: ({ login: string } | null)[] | null;
   draft?: boolean;
   head?: { sha: string; ref?: string; repo?: { full_name: string } | null };
@@ -316,6 +317,7 @@ function seedFromPullRequestLike(pr: PullRequestLike): PullRequestSeed {
     ...(pr.body !== undefined ? { body: pr.body } : {}),
     ...(pr.user?.login ? { authorLogin: pr.user.login } : {}),
     ...(pr.user?.type ? { authorIsBot: pr.user.type === "Bot" } : {}),
+    ...(pr.created_at ? { createdAt: pr.created_at } : {}),
     ...(pr.assignees
       ? { assigneeLogins: pr.assignees.flatMap((a) => (a?.login ? [a.login] : [])) }
       : {}),
