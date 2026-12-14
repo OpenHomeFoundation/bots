@@ -90,5 +90,12 @@ describe("home-assistant/android", () => {
       expect(result?.section?.status).toBe("fail");
       expect(result?.section?.message).toContain("**Checklist** section is missing");
     });
+
+    it("passes a description from before the last section was renamed", async () => {
+      const body = filled.replace("## Additional information", "## Any other notes");
+
+      expect(body).toContain("## Any other notes");
+      expect((await run(body))?.section?.status).toBe("pass");
+    });
   });
 });

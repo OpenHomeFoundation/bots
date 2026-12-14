@@ -5,5 +5,5 @@ export const androidPRTemplate = definePRTemplate({
   summary: { heading: "Summary" },
   checklist: { heading: "Checklist" },
   screenshots: { heading: "Screenshots", optional: true },
-  additionalInformation: { heading: "Additional information" },
+  additionalInformation: { heading: "Additional information", aliases: ["Any other notes"] },
 });
