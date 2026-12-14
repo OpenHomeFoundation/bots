@@ -20,6 +20,10 @@ describe("home-assistant/android", () => {
     expect(names(config.commands)).toEqual(["update", "ignore", "unignore"]);
   });
 
+  it("surfaces merge conflicts", () => {
+    expect(names(config.rules)).toContain("merge-conflict");
+  });
+
   it("requires PRs to target main, and follows stacked PRs", async () => {
     const mergeTarget = config.rules.find((rule) => rule.name === "merge-target") as Rule;
     const run = (ref: string) =>
