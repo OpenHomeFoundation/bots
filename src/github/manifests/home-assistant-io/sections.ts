@@ -5,6 +5,7 @@
  * scheduled `io-sections` workflow opens an issue for any that is neither.
  */
 export const SECTIONS: Record<string, string[]> = {
+  "section: ai": ["docs/ai"],
   "section: apps": ["apps", "docs/apps-and-integrations"],
   "section: authentication": ["docs/authentication", "docs/locked_out"],
   "section: automation": [
@@ -19,11 +20,12 @@ export const SECTIONS: Record<string, string[]> = {
     "triggers",
   ],
   "section: blog": ["blog"],
-  "section: cloud": ["cloud"],
+  "section: cloud": ["cloud", "link"],
   "section: common-tasks": ["common-tasks"],
   "section: community": ["community"],
-  "section: companion": ["android", "ios"],
+  "section: companion": ["android", "get-mobile-app", "ios"],
   "section: configuration": ["docs/configuration"],
+  "section: connectivity": ["connectivity"],
   "section: dashboards": ["dashboards", "docs/frontend"],
   "section: developers": ["developers"],
   "section: energy": ["docs/energy"],
@@ -37,6 +39,7 @@ export const SECTIONS: Record<string, string[]> = {
     "green",
     "hardware",
     "home-energy-management",
+    "products",
     "voice-pe",
     "yellow",
   ],
@@ -68,6 +71,7 @@ export const UNLABELED = new Set([
   "socials",
   "state-of-the-open-home",
   "tag",
+  "what-the-heck",
 ]);
 
 const LABELS = new Map(
