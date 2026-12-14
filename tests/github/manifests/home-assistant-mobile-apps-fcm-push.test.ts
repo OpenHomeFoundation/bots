@@ -13,4 +13,10 @@ describe("home-assistant/mobile-apps-fcm-push", () => {
     );
     expect(names(config.commands)).toEqual(["update", "ignore", "unignore"]);
   });
+
+  it("holds PRs until the PRs merged together with them are approved", () => {
+    const config = registryConfig.repositories["home-assistant/mobile-apps-fcm-push"];
+
+    expect(names(config.rules)).toContain("sibling-approval");
+  });
 });

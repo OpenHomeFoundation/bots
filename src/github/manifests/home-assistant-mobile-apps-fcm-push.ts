@@ -4,6 +4,7 @@ import {
   HomeAssistantRepository,
   homeAssistantLinkRules,
   homeAssistantOrgRules,
+  homeAssistantSiblingRules,
 } from "./home-assistant-org.js";
 import type { RepoManifest } from "./types.js";
 
@@ -13,6 +14,7 @@ export const homeAssistantMobileAppsFcmPush: RepoManifest = {
   rules: [
     // Related PRs
     ...homeAssistantLinkRules,
+    ...homeAssistantSiblingRules,
 
     // Org-wide
     ...homeAssistantOrgRules,
