@@ -1,5 +1,6 @@
 import { ignore, unignore } from "../commands/ignore.js";
 import { update } from "../commands/update.js";
+import { blockingLabels } from "../rules/blocking-labels.js";
 import {
   HomeAssistantRepository,
   homeAssistantLinkRules,
@@ -13,6 +14,13 @@ export const homeAssistantCompanion: RepoManifest = {
   rules: [
     // Related PRs
     ...homeAssistantLinkRules,
+
+    // Classification & process
+    blockingLabels({
+      "waiting for release": {
+        message: "This PR is waiting for the app release that ships this change",
+      },
+    }),
 
     // Org-wide
     ...homeAssistantOrgRules,
