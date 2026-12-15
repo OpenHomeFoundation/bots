@@ -17,7 +17,10 @@ describe("home-assistant/companion.home-assistant", () => {
     expect(names(config.commands)).toEqual(["update", "ignore", "unignore"]);
   });
 
-  it("holds PRs that wait for an app release", async () => {
+  it.each([
+    ["do not merge", "blocking-label-do-not-merge"],
+    ["waiting for release", "blocking-label-waiting-for-release"],
+  ])("holds PRs labelled `%s`", async (label, id) => {
     const blockingLabels = config.rules.find((rule) => rule.name === "blocking-labels") as Rule;
     const run = (labels: string[]) =>
       runRule(
@@ -28,10 +31,10 @@ describe("home-assistant/companion.home-assistant", () => {
         }),
       );
 
-    expect((await run(["waiting for release"]))?.section).toMatchObject({
-      id: "blocking-label-waiting-for-release",
-      status: "pending",
-    });
-    expect((await run([]))?.section?.status).toBe("skip");
+    const statusOf = async (labels: string[]) =>
+      (await run(labels))?.sections.find((section) => section.id === id)?.status;
+
+    expect(await statusOf([label])).toBe("pending");
+    expect(await statusOf([])).toBe("skip");
   });
 });
