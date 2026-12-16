@@ -172,14 +172,24 @@ export interface Command extends CommandHelpEntry {
   handle(context: CommandContext): Promise<RuleOutput | undefined>;
 }
 
+/**
+ * How the PR dashboard behaves on a repo:
+ * - `true`: always post the dashboard comment (including a greeting on PR open).
+ * - `"quiet"`: stay silent until a check needs attention (`fail`, `pending`,
+ *   `warn`) or a template block is visible, while still writing the aggregate
+ *   `ha-bot` commit status. Once a comment exists, it updates normally.
+ * - `false` / omitted: no dashboard.
+ */
+export type DashboardMode = boolean | "quiet";
+
 /** What the bot runs on one repository. */
 export interface RepoConfig {
   /** Every rule that runs on this repo, in display order. */
   rules: Rule[];
   /** Comment commands (`@<slug> <name>`) available on this repo. */
   commands: Command[];
-  /** Enable the PR dashboard on this repo */
-  dashboard?: boolean;
+  /** Enable the PR dashboard on this repo (`"quiet"` only comments when something needs attention). */
+  dashboard?: DashboardMode;
   /** Branches the repo releases from; backs {@link RuleContext.isMemberReleasePR}. */
   releaseBranches?: string[];
   /**
