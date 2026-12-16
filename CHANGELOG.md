@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.14.0](https://github.com/OpenHomeFoundation/bots/compare/v0.13.0...v0.14.0) (2026-12-16)
+
+
+### ✨ New features
+
+* **github:** add quiet dashboard mode and enable it for frontend ([#202](https://github.com/OpenHomeFoundation/bots/issues/202)) ([56497da](https://github.com/OpenHomeFoundation/bots/commit/56497dac75dcf3fff815b484f1de1a205e7b495e))
+* **github:** block companion docs PRs waiting for release ([#237](https://github.com/OpenHomeFoundation/bots/issues/237)) ([0e56ef5](https://github.com/OpenHomeFoundation/bots/commit/0e56ef5203a8b54fe9f6ecaf214accf6d207a3cc))
+* **github:** surface merge conflicts on frontend PRs ([#241](https://github.com/OpenHomeFoundation/bots/issues/241)) ([7696fe6](https://github.com/OpenHomeFoundation/bots/commit/7696fe6d06ede3c8bba84050d92bcccd9ccdc07f))
+
+
+### 🧰 Maintenance
+
+* **cla:** remove the DynamoDB migration scripts ([#234](https://github.com/OpenHomeFoundation/bots/issues/234)) ([5590677](https://github.com/OpenHomeFoundation/bots/commit/5590677c63a1a622e90a608df51f0b441a79009e))
+* merge scripts/ into script/ ([#236](https://github.com/OpenHomeFoundation/bots/issues/236)) ([1ff978a](https://github.com/OpenHomeFoundation/bots/commit/1ff978a26976bbbd83cd547714b5c5985549698e))
+
 ## [0.13.0](https://github.com/OpenHomeFoundation/bots/compare/v0.12.0...v0.13.0) (2026-12-14)
 
 
