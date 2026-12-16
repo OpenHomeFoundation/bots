@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { EventType } from "../../../src/github/engine/event.js";
+import { registryConfig } from "../../../src/github/manifests/index.js";
+import { createMockContext, runRule } from "../helpers/mock-context.js";
+
+const names = (items: readonly { name: string }[]) => items.map((item) => item.name);
+
+describe("home-assistant/frontend", () => {
+  const config = registryConfig.repositories["home-assistant/frontend"];
+
+  it("runs a dashboard and the rules for PRs that belong together", () => {
+    expect(config.dashboard).toBe(true);
+    expect(names(config.rules)).toEqual(
+      expect.arrayContaining(["belongs-together", "poke-linked", "follow-parent"]),
+    );
+    expect(names(config.commands)).toEqual(["update", "ignore", "unignore"]);
+  });
+
+  it("surfaces merge conflicts", () => {
+    expect(names(config.rules)).toContain("merge-conflict");
+  });
+
+  it("holds PRs that wait for backend changes", async () => {
+    const blockingLabels = config.rules.find((rule) => rule.name === "blocking-labels");
+    expect(blockingLabels).toBeDefined();
+
+    if (!blockingLabels) {
+      return;
+    }
+
+    const run = (labels: string[]) =>
+      runRule(
+        blockingLabels,
+        createMockContext({
+          eventType: EventType.PULL_REQUEST_SYNCHRONIZE,
+          payload: { pull_request: { labels: labels.map((name) => ({ name })) } },
+        }),
+      );
+
+    expect((await run(["wait for backend"]))?.section).toMatchObject({
+      id: "blocking-label-wait-for-backend",
+      status: "pending",
+    });
+    expect((await run([]))?.section?.status).toBe("skip");
+  });
+});
