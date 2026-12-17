@@ -22,6 +22,7 @@ import type { RepoManifest } from "../types.js";
 import { domainsFromFiles } from "./integration-domains.js";
 import { IoLabel } from "./labels.js";
 import { branchLabels } from "./rules/branch-labels.js";
+import { coreLabel } from "./rules/core-label.js";
 import { docsTargetBranch } from "./rules/docs-target-branch.js";
 import { integrationType } from "./rules/integration-type.js";
 import { qualityScale } from "./rules/quality-scale.js";
@@ -49,6 +50,7 @@ export const homeAssistantIo: RepoManifest = {
     byCodeOwner({ pathPattern: integrationDocPath, domains }),
     qualityScale({ domains }),
     integrationType({ domains }),
+    coreLabel,
 
     // Branches
     branchLabels,
