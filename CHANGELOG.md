@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.14.1](https://github.com/OpenHomeFoundation/bots/compare/v0.14.0...v0.14.1) (2026-12-17)
+
+
+### 🧰 Maintenance
+
+* deploy releases to ECS through AWS OIDC ([#247](https://github.com/OpenHomeFoundation/bots/issues/247)) ([fc507ed](https://github.com/OpenHomeFoundation/bots/commit/fc507edec11152bc6ec4ffff0c344ab2fe248c68))
+* release 0.14.1 ([#248](https://github.com/OpenHomeFoundation/bots/issues/248)) ([32130e7](https://github.com/OpenHomeFoundation/bots/commit/32130e79579f1076ffaedec5965253708d615c0f))
+
 ## [0.14.0](https://github.com/OpenHomeFoundation/bots/compare/v0.13.0...v0.14.0) (2026-12-16)
 
 
