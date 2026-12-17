@@ -55,10 +55,11 @@ export class ParsedPath {
   platform: string | null = null;
   core = false;
 
+  // The defaults are for callers that only read `component`, which comes from the path alone.
   constructor(
     file: ListPullRequestFiles[0],
-    entityPlatforms: Set<string>,
-    codeownersEntries: CodeOwners,
+    entityPlatforms: Set<string> = new Set(),
+    codeownersEntries: CodeOwners = parseCodeOwners(""),
   ) {
     this.file = file;
     const parts = file.filename.split("/");
