@@ -19,6 +19,7 @@ import { pokeStacked } from "../../rules/poke-stacked.js";
 import { prTemplate } from "../../rules/pr-template.js";
 import { setIntegration } from "../../rules/set-integration.js";
 import {
+  CORE_TEAM,
   HomeAssistantRepository,
   homeAssistantLinkRules,
   homeAssistantOrgRules,
@@ -74,7 +75,7 @@ export const homeAssistantCore: RepoManifest = {
     configFlowTests,
     forbiddenFiles({ base: "dev", files: coreForbiddenFiles }),
     integrationTransport,
-    mentionCodeOwners({ pathPattern: componentCodeowners, domains }),
+    mentionCodeOwners({ pathPattern: componentCodeowners, domains, skipOwners: [CORE_TEAM] }),
     byCodeOwner({ pathPattern: componentCodeowners, domains }),
 
     // Issues

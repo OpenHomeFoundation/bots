@@ -57,7 +57,7 @@ if (!MENTION_TEMPLATE.includes(MENTION_MARKER)) {
 interface OwnedIntegration {
   integrationName: string;
   codeownersLine: string;
-  /** Lowercased owner logins, the item's author excluded. */
+  /** Lowercased owner logins, the item's author and skipped owners excluded. */
   owners: string[];
 }
 
@@ -66,7 +66,7 @@ function ownedIntegration(
   integrationName: string,
   codeowners: CodeOwners,
   pathPattern: (name: string) => string,
-  authorLogin: string,
+  skip: Set<string>,
 ): OwnedIntegration | undefined {
   const match = matchCodeOwners(pathPattern(integrationName), codeowners);
   if (!match) return;
@@ -74,9 +74,7 @@ function ownedIntegration(
   return {
     integrationName,
     codeownersLine: `https://github.com/${ctx.repo.fullName}/blob/HEAD/CODEOWNERS#L${match.line}`,
-    owners: match.owners
-      .map((o) => o.substring(1).toLowerCase())
-      .filter((usr) => usr !== authorLogin),
+    owners: match.owners.map((o) => o.substring(1).toLowerCase()).filter((usr) => !skip.has(usr)),
   };
 }
 
@@ -91,7 +89,11 @@ export function mentionCodeOwners(config: {
   issueLabel?: string;
   /** Off where GitHub already requests the owners' review from CODEOWNERS. */
   assignPullRequests?: boolean;
+  /** Owners as CODEOWNERS writes them (`@org/team`) that are neither mentioned nor assigned. */
+  skipOwners?: string[];
 }): Rule {
+  const skipOwners = (config.skipOwners ?? []).map((o) => o.substring(1).toLowerCase());
+
   async function handle(ctx: RuleContext<HandledEvent>): Promise<RuleOutput | undefined> {
     if (isNonIntegrationLabelEvent(ctx)) return;
 
@@ -113,9 +115,9 @@ export function mentionCodeOwners(config: {
     const existing = comments.find((c) => ctx.isOwnComment(c) && isMentionComment(c.body));
     const covered = coveredIntegrations(existing?.body) ?? new Set<string>();
 
-    const authorLogin = (await ctx.target.authorLogin()).toLowerCase();
+    const skip = new Set([(await ctx.target.authorLogin()).toLowerCase(), ...skipOwners]);
     const owned = integrationNames
-      .map((name) => ownedIntegration(ctx, name, codeowners, config.pathPattern, authorLogin))
+      .map((name) => ownedIntegration(ctx, name, codeowners, config.pathPattern, skip))
       .filter((o) => o !== undefined);
     if (
       existing &&
