@@ -8,9 +8,7 @@ import {
 import { getEntityPlatforms } from "../../../engine/model/component-registry.js";
 import type { ListPullRequestFiles } from "../../../engine/model/pull-request.js";
 import type { RuleContext } from "../../../engine/model/rule-context.js";
-
-/** An integration is "core" iff the core team is one of its code owners. */
-const CORE_CODEOWNER = "@home-assistant/core";
+import { CORE_TEAM } from "../../home-assistant-org.js";
 
 const FILE_TYPES = [
   "core",
@@ -122,8 +120,7 @@ export class ParsedPath {
 
     // An integration is core iff @home-assistant/core owns it in CODEOWNERS.
     this.core =
-      matchCodeOwners(this.file.filename, codeownersEntries)?.owners.includes(CORE_CODEOWNER) ??
-      false;
+      matchCodeOwners(this.file.filename, codeownersEntries)?.owners.includes(CORE_TEAM) ?? false;
   }
 
   get additions() {
