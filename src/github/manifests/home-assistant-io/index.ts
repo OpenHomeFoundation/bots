@@ -11,6 +11,7 @@ import { updateBranch } from "../../commands/update-branch.js";
 import { integrationDomains } from "../../helpers/integration-domains.js";
 import { byCodeOwner } from "../../rules/by-code-owner.js";
 import { mentionCodeOwners } from "../../rules/code-owner-mention.js";
+import { ownerLabels } from "../../rules/owner-labels.js";
 import { setIntegration } from "../../rules/set-integration.js";
 import {
   CORE_TEAM,
@@ -49,6 +50,7 @@ export const homeAssistantIo: RepoManifest = {
     byCodeOwner({ pathPattern: integrationDocPath, domains }),
     qualityScale({ domains }),
     integrationType({ domains }),
+    ownerLabels({ [CORE_TEAM]: IoLabel.CORE }),
 
     // Branches
     branchLabels,
