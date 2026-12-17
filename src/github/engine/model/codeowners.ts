@@ -1,9 +1,10 @@
 import type { Octokit } from "@octokit/rest";
 
+// Read-only: a parsed file is shared by every dispatch until the file changes.
 export interface CodeOwnersEntry {
-  pattern: string;
-  owners: string[];
-  line: number;
+  readonly pattern: string;
+  readonly owners: readonly string[];
+  readonly line: number;
 }
 
 /**
@@ -73,7 +74,7 @@ function globToRegex(pattern: string, rooted: boolean): RegExp {
   return new RegExp(`${rooted ? "^" : "(^|/)"}${body}${pattern.endsWith("/") ? "" : "$"}`);
 }
 
-// --- Fetching (the parsing above is pure and used on the result) ---
+// --- Fetching (the parsing above is pure and done once per fetched version) ---
 
 const CODEOWNERS_TTL_MS = 5 * 60 * 1000;
 
@@ -85,12 +86,12 @@ const CODEOWNERS_TTL_MS = 5 * 60 * 1000;
  */
 const codeownersByRepo = new Map<
   string,
-  { etag: string; content: string | null; fetchedAt: number }
+  { etag: string; owners: CodeOwners | null; fetchedAt: number }
 >();
 
 /** Per-dispatch in-flight dedupe slot for the CODEOWNERS fetch. */
 export interface CodeownersReads {
-  inflight?: Promise<string | null>;
+  inflight?: Promise<CodeOwners | null>;
 }
 
 export function createCodeownersReads(): CodeownersReads {
@@ -98,7 +99,7 @@ export function createCodeownersReads(): CodeownersReads {
 }
 
 /**
- * Raw CODEOWNERS file content at HEAD, or null if the repo has none. The
+ * The parsed CODEOWNERS file at HEAD, or null if the repo has none. The
  * module cache spans deliveries; `reads` dedupes concurrent fetches within one
  * dispatch. Fetch failures (auth, rate limit, network) propagate to the caller.
  */
@@ -106,7 +107,7 @@ export function readCodeowners(
   github: Octokit,
   repo: { owner: string; name: string; fullName: string },
   reads: CodeownersReads,
-): Promise<string | null> {
+): Promise<CodeOwners | null> {
   if (!reads.inflight) {
     reads.inflight = fetchCodeowners(github, repo).catch((err) => {
       reads.inflight = undefined;
@@ -120,9 +121,9 @@ export function readCodeowners(
 async function fetchCodeowners(
   github: Octokit,
   repo: { owner: string; name: string; fullName: string },
-): Promise<string | null> {
+): Promise<CodeOwners | null> {
   const cached = codeownersByRepo.get(repo.fullName);
-  if (cached && Date.now() - cached.fetchedAt < CODEOWNERS_TTL_MS) return cached.content;
+  if (cached && Date.now() - cached.fetchedAt < CODEOWNERS_TTL_MS) return cached.owners;
 
   try {
     const res = await github.repos.getContent({
@@ -131,19 +132,23 @@ async function fetchCodeowners(
       path: "CODEOWNERS",
       ...(cached ? { headers: { "if-none-match": cached.etag } } : {}),
     });
-    const content =
+    const owners =
       "content" in res.data
-        ? new TextDecoder().decode(Uint8Array.from(atob(res.data.content), (c) => c.charCodeAt(0)))
+        ? parseCodeOwners(
+            new TextDecoder().decode(
+              Uint8Array.from(atob(res.data.content), (c) => c.charCodeAt(0)),
+            ),
+          )
         : null;
     const etag = (res.headers as { etag?: string } | undefined)?.etag;
     if (etag) {
-      codeownersByRepo.set(repo.fullName, { etag, content, fetchedAt: Date.now() });
+      codeownersByRepo.set(repo.fullName, { etag, owners, fetchedAt: Date.now() });
     }
-    return content;
+    return owners;
   } catch (err) {
     if ((err as { status?: number }).status === 304 && cached) {
       cached.fetchedAt = Date.now();
-      return cached.content;
+      return cached.owners;
     }
     throw err;
   }

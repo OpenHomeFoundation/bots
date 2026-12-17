@@ -1,5 +1,5 @@
 import { EventType } from "../engine/event.js";
-import { matchCodeOwners, parseCodeOwners } from "../engine/model/codeowners.js";
+import { matchCodeOwners } from "../engine/model/codeowners.js";
 import type { RuleContext } from "../engine/model/rule-context.js";
 import { on } from "../engine/rule.js";
 import type { Rule, RuleOutput } from "../engine/types.js";
@@ -27,12 +27,12 @@ export function byCodeOwner(config: {
   async function authorOwns(ctx: RuleContext<HandledEvent>, domain: string): Promise<boolean> {
     // The rule is only registered on repos that have a CODEOWNERS file, so a
     // missing one is a misconfiguration — surface it instead of no-opping.
-    const codeownersContent = await ctx.codeownersContent();
-    if (!codeownersContent) {
+    const codeowners = await ctx.codeowners();
+    if (!codeowners) {
       throw new Error(`No CODEOWNERS file in ${ctx.repo.fullName}`);
     }
 
-    const match = matchCodeOwners(config.pathPattern(domain), parseCodeOwners(codeownersContent));
+    const match = matchCodeOwners(config.pathPattern(domain), codeowners);
     if (!match) return false;
     const owners = match.owners.map((o) => o.substring(1).toLowerCase());
     const authorLogin = (await ctx.target.authorLogin()).toLowerCase();

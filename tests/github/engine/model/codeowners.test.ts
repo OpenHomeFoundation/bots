@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createCodeownersReads,
   matchCodeOwners,
@@ -185,16 +185,73 @@ homeassistant/components/zwave/* @MartinHjelmare
 });
 
 describe("readCodeowners", () => {
-  it("fetches, decodes, and caches CODEOWNERS content", async () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("fetches and parses CODEOWNERS once per dispatch", async () => {
     const github = createFakeGitHub();
     github.repos.getContent.mockResolvedValue({
       data: { content: btoa("homeassistant/components/hue/* @balloob") },
     });
     const reads = createCodeownersReads();
 
-    expect(await readCodeowners(github.octokit, REPO, reads)).toContain("@balloob");
-    await readCodeowners(github.octokit, REPO, reads);
+    const codeowners = await readCodeowners(github.octokit, REPO, reads);
+    expect(codeowners?.wildcards[0].entry.owners).toEqual(["@balloob"]);
+    expect(await readCodeowners(github.octokit, REPO, reads)).toBe(codeowners);
     expect(github.repos.getContent).toHaveBeenCalledTimes(1);
+  });
+
+  it("reuses the parsed file across dispatches", async () => {
+    const github = createFakeGitHub();
+    github.repos.getContent.mockResolvedValue({
+      data: { content: btoa("/homeassistant/components/hue/ @balloob") },
+      headers: { etag: '"v1"' },
+    });
+    const repo = { ...REPO, fullName: "home-assistant/reused" };
+
+    const first = await readCodeowners(github.octokit, repo, createCodeownersReads());
+    expect(await readCodeowners(github.octokit, repo, createCodeownersReads())).toBe(first);
+    expect(github.repos.getContent).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the parsed file when GitHub reports it unchanged", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const github = createFakeGitHub();
+    github.repos.getContent.mockResolvedValueOnce({
+      data: { content: btoa("/homeassistant/components/hue/ @balloob") },
+      headers: { etag: '"v1"' },
+    });
+    const repo = { ...REPO, fullName: "home-assistant/unchanged" };
+    const first = await readCodeowners(github.octokit, repo, createCodeownersReads());
+
+    vi.advanceTimersByTime(6 * 60 * 1000);
+    github.repos.getContent.mockRejectedValueOnce(Object.assign(new Error(), { status: 304 }));
+    expect(await readCodeowners(github.octokit, repo, createCodeownersReads())).toBe(first);
+    expect(github.repos.getContent).toHaveBeenLastCalledWith(
+      expect.objectContaining({ headers: { "if-none-match": '"v1"' } }),
+    );
+  });
+
+  it("parses the file again when it changed", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const github = createFakeGitHub();
+    const repo = { ...REPO, fullName: "home-assistant/changed" };
+    const version = (owner: string, etag: string) => ({
+      data: { content: btoa(`/homeassistant/components/hue/ ${owner}`) },
+      headers: { etag },
+    });
+    const owners = async () =>
+      matchCodeOwners(
+        "homeassistant/components/hue/light.py",
+        (await readCodeowners(github.octokit, repo, createCodeownersReads())) ??
+          parseCodeOwners(""),
+      )?.owners;
+
+    github.repos.getContent.mockResolvedValueOnce(version("@balloob", '"v1"'));
+    expect(await owners()).toEqual(["@balloob"]);
+
+    vi.advanceTimersByTime(6 * 60 * 1000);
+    github.repos.getContent.mockResolvedValueOnce(version("@frenck", '"v2"'));
+    expect(await owners()).toEqual(["@frenck"]);
   });
 
   it("returns null when CODEOWNERS is missing", async () => {

@@ -157,10 +157,6 @@ export async function parseFiles(
   ctx: RuleContext<EventType>,
   files: ListPullRequestFiles,
 ): Promise<ParsedPath[]> {
-  const [entityPlatforms, codeownersContent] = await Promise.all([
-    getEntityPlatforms(),
-    ctx.codeownersContent(),
-  ]);
-  const codeownersEntries = parseCodeOwners(codeownersContent ?? "");
-  return files.map((file) => new ParsedPath(file, entityPlatforms, codeownersEntries));
+  const [entityPlatforms, codeowners] = await Promise.all([getEntityPlatforms(), ctx.codeowners()]);
+  return files.map((file) => new ParsedPath(file, entityPlatforms, codeowners ?? undefined));
 }
