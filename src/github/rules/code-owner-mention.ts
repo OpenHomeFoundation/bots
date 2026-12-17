@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import Mustache from "mustache";
 import { commandsForTarget, commandViews } from "../engine/command-render.js";
 import { EventType } from "../engine/event.js";
-import { matchCodeOwners, parseCodeOwners } from "../engine/model/codeowners.js";
+import { type CodeOwners, matchCodeOwners } from "../engine/model/codeowners.js";
 import type { RuleContext } from "../engine/model/rule-context.js";
 import { on } from "../engine/rule.js";
 import type { Effect, Rule, RuleOutput } from "../engine/types.js";
@@ -64,14 +64,11 @@ interface OwnedIntegration {
 function ownedIntegration(
   ctx: RuleContext<HandledEvent>,
   integrationName: string,
-  codeownersContent: string,
+  codeowners: CodeOwners,
   pathPattern: (name: string) => string,
   authorLogin: string,
 ): OwnedIntegration | undefined {
-  if (!codeownersContent.includes(integrationName)) return;
-
-  const entries = parseCodeOwners(codeownersContent);
-  const match = matchCodeOwners(pathPattern(integrationName), entries);
+  const match = matchCodeOwners(pathPattern(integrationName), codeowners);
   if (!match) return;
 
   return {
@@ -107,8 +104,8 @@ export function mentionCodeOwners(config: {
 
     // The rule is only registered on repos that have a CODEOWNERS file, so a
     // missing one is a misconfiguration — surface it instead of no-opping.
-    const codeownersContent = await ctx.codeownersContent();
-    if (!codeownersContent) {
+    const codeowners = await ctx.codeowners();
+    if (!codeowners) {
       throw new Error(`No CODEOWNERS file in ${ctx.repo.fullName}`);
     }
 
@@ -118,9 +115,7 @@ export function mentionCodeOwners(config: {
 
     const authorLogin = (await ctx.target.authorLogin()).toLowerCase();
     const owned = integrationNames
-      .map((name) =>
-        ownedIntegration(ctx, name, codeownersContent, config.pathPattern, authorLogin),
-      )
+      .map((name) => ownedIntegration(ctx, name, codeowners, config.pathPattern, authorLogin))
       .filter((o) => o !== undefined);
     if (
       existing &&
