@@ -1,7 +1,7 @@
 import { log } from "../../../../log.js";
 import type { EventType } from "../../../engine/event.js";
 import {
-  type CodeOwnersEntry,
+  type CodeOwners,
   matchCodeOwners,
   parseCodeOwners,
 } from "../../../engine/model/codeowners.js";
@@ -58,7 +58,7 @@ export class ParsedPath {
   constructor(
     file: ListPullRequestFiles[0],
     entityPlatforms: Set<string>,
-    codeownersEntries: CodeOwnersEntry[],
+    codeownersEntries: CodeOwners,
   ) {
     this.file = file;
     const parts = file.filename.split("/");

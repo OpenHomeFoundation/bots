@@ -6,52 +6,71 @@ export interface CodeOwnersEntry {
   line: number;
 }
 
-export function parseCodeOwners(content: string): CodeOwnersEntry[] {
-  const entries: CodeOwnersEntry[] = [];
+/**
+ * A parsed CODEOWNERS file. A path is owned by a line naming it or one of its
+ * folders, so those lines are looked up by name; only wildcard lines are
+ * tested one by one.
+ */
+export interface CodeOwners {
+  /** Lines without wildcards, by pattern: no leading `/`, {@link ANYWHERE} in front of unrooted ones. */
+  named: ReadonlyMap<string, CodeOwnersEntry>;
+  wildcards: readonly { entry: CodeOwnersEntry; regex: RegExp }[];
+}
 
-  content.split("\n").forEach((entry, idx) => {
-    const [code] = entry.split("#");
-    const trimmed = code.trim();
-    if (trimmed === "") return;
-    const [pattern, ...owners] = trimmed.split(/\s+/);
-    entries.push({ pattern, owners, line: idx + 1 });
+const ANYWHERE = "**/";
+
+export function parseCodeOwners(content: string): CodeOwners {
+  const named = new Map<string, CodeOwnersEntry>();
+  const wildcards: { entry: CodeOwnersEntry; regex: RegExp }[] = [];
+
+  content.split("\n").forEach((text, idx) => {
+    const [pattern, ...owners] = text.split("#")[0].trim().split(/\s+/);
+    if (!pattern) return;
+    const entry = { pattern, owners, line: idx + 1 };
+    // A `/` before the end roots the pattern; without one it matches at any depth.
+    const rooted = pattern.slice(0, -1).includes("/");
+    const key = pattern.replace(/^\//, "");
+    if (/[*?]/.test(pattern)) {
+      wildcards.push({ entry, regex: globToRegex(key, rooted) });
+    } else {
+      named.set(rooted ? key : ANYWHERE + key, entry);
+    }
   });
 
-  return entries.reverse();
+  return { named, wildcards };
 }
 
-export function matchCodeOwners(
-  path: string,
-  entries: CodeOwnersEntry[],
-): CodeOwnersEntry | undefined {
-  for (const entry of entries) {
-    // Simple glob matching — covers the patterns used in HA CODEOWNERS
-    const regex = globToRegex(entry.pattern);
-    if (regex.test(path)) {
-      return entry;
-    }
+/** The last line of the file that covers `path`; later lines take precedence. */
+export function matchCodeOwners(path: string, codeowners: CodeOwners): CodeOwnersEntry | undefined {
+  const folders = path.split("/");
+  const names = [path, ANYWHERE + folders.pop()];
+  let folder = "";
+  for (const segment of folders) {
+    folder += `${segment}/`;
+    names.push(folder, `${ANYWHERE}${segment}/`);
   }
+
+  let match: CodeOwnersEntry | undefined;
+  for (const entry of [
+    ...names.map((name) => codeowners.named.get(name)),
+    ...codeowners.wildcards.filter(({ regex }) => regex.test(path)).map(({ entry }) => entry),
+  ]) {
+    if (entry && entry.line > (match?.line ?? 0)) match = entry;
+  }
+  return match;
 }
 
-function globToRegex(pattern: string): RegExp {
-  const trailingSlash = pattern.endsWith("/");
-  let regexStr = pattern
+function globToRegex(pattern: string, rooted: boolean): RegExp {
+  const body = pattern
     .replace(/[.+^${}()|[\]\\]/g, "\\$&")
     .replace(/\*\*/g, "{{GLOBSTAR}}")
     .replace(/\*/g, "[^/]*")
     .replace(/{{GLOBSTAR}}/g, ".*")
     .replace(/\?/g, "[^/]");
 
-  if (!regexStr.startsWith("/")) {
-    regexStr = `(^|.*/?)${regexStr}`;
-  } else {
-    regexStr = `^${regexStr.slice(1)}`;
-  }
-
   // Per the CODEOWNERS spec, a pattern ending with `/` matches the directory
   // and everything under it.
-  const suffix = trailingSlash ? ".*$" : "$";
-  return new RegExp(`${regexStr}${suffix}`);
+  return new RegExp(`${rooted ? "^" : "(^|/)"}${body}${pattern.endsWith("/") ? "" : "$"}`);
 }
 
 // --- Fetching (the parsing above is pure and used on the result) ---

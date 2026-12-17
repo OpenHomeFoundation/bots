@@ -1,3 +1,4 @@
+import { parseCodeOwners } from "../../../engine/model/codeowners.js";
 import type { ListPullRequestFiles } from "../../../engine/model/pull-request.js";
 import { ParsedPath } from "./parse-path.js";
 
@@ -7,8 +8,9 @@ export function domainsFromFiles(files: ListPullRequestFiles): string[] {
   // `.component` is derived purely from the path, so the entity-platform set and
   // CODEOWNERS entries aren't needed here — empty inputs suffice.
   const noPlatforms = new Set<string>();
+  const noOwners = parseCodeOwners("");
   for (const file of files) {
-    const parsed = new ParsedPath(file, noPlatforms, []);
+    const parsed = new ParsedPath(file, noPlatforms, noOwners);
     if (parsed.component) domains.add(parsed.component);
   }
   return [...domains];
