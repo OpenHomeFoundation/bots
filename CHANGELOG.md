@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.2](https://github.com/OpenHomeFoundation/bots/compare/v0.14.1...v0.14.2) (2026-12-21)
+
+
+### 🧰 Maintenance
+
+* **deps:** update node.js to 5f34ae8 ([#250](https://github.com/OpenHomeFoundation/bots/issues/250)) ([c5c67aa](https://github.com/OpenHomeFoundation/bots/commit/c5c67aa9d17ce1518efc3ccc09f0e8ab8e20cc4e))
+
 ## [0.14.1](https://github.com/OpenHomeFoundation/bots/compare/v0.14.0...v0.14.1) (2026-12-17)
 
 
