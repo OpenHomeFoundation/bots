@@ -116,7 +116,7 @@ export function readTeamMembers(
 export async function expandTeamRefs(
   github: Octokit,
   org: string,
-  usersAndTeams: string[],
+  usersAndTeams: readonly string[],
   reads: OrgReads,
 ): Promise<string[]> {
   const normalized = usersAndTeams.map((name) =>

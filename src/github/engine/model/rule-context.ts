@@ -17,7 +17,12 @@ import type {
 } from "../../webhook-events.js";
 import { EventType, type RuleEvent, type RuleEventOf } from "../event.js";
 import { type RegistryConfig, type RepoConfig, resolveRepo } from "../types.js";
-import { type CodeownersReads, createCodeownersReads, readCodeowners } from "./codeowners.js";
+import {
+  type CodeOwners,
+  type CodeownersReads,
+  createCodeownersReads,
+  readCodeowners,
+} from "./codeowners.js";
 import { type GetIssueResponse, Issue, type IssueSeed } from "./issue.js";
 import {
   createOrgReads,
@@ -192,8 +197,8 @@ export class RuleContext<E extends EventType = EventType> {
 
   // --- Reads (glue over the codeowners / org-membership modules) ---
 
-  /** Raw CODEOWNERS content at HEAD, or null if the repo has none. */
-  codeownersContent(): Promise<string | null> {
+  /** The parsed CODEOWNERS file at HEAD, or null if the repo has none. */
+  codeowners(): Promise<CodeOwners | null> {
     return readCodeowners(this.github, this.repo, this.reads.codeowners);
   }
 
@@ -265,7 +270,7 @@ export class RuleContext<E extends EventType = EventType> {
   }
 
   /** Expand a CODEOWNERS owner list (users and `@org/team` refs) into logins. */
-  expandTeams(usersAndTeams: string[]): Promise<string[]> {
+  expandTeams(usersAndTeams: readonly string[]): Promise<string[]> {
     return expandTeamRefs(this.github, this.org.name, usersAndTeams, this.reads.org);
   }
 }

@@ -1,7 +1,7 @@
 import { log } from "../../../../log.js";
 import type { EventType } from "../../../engine/event.js";
 import {
-  type CodeOwnersEntry,
+  type CodeOwners,
   matchCodeOwners,
   parseCodeOwners,
 } from "../../../engine/model/codeowners.js";
@@ -55,10 +55,11 @@ export class ParsedPath {
   platform: string | null = null;
   core = false;
 
+  // The defaults are for callers that only read `component`, which comes from the path alone.
   constructor(
     file: ListPullRequestFiles[0],
-    entityPlatforms: Set<string>,
-    codeownersEntries: CodeOwnersEntry[],
+    entityPlatforms: Set<string> = new Set(),
+    codeownersEntries: CodeOwners = parseCodeOwners(""),
   ) {
     this.file = file;
     const parts = file.filename.split("/");
@@ -156,10 +157,6 @@ export async function parseFiles(
   ctx: RuleContext<EventType>,
   files: ListPullRequestFiles,
 ): Promise<ParsedPath[]> {
-  const [entityPlatforms, codeownersContent] = await Promise.all([
-    getEntityPlatforms(),
-    ctx.codeownersContent(),
-  ]);
-  const codeownersEntries = parseCodeOwners(codeownersContent ?? "");
-  return files.map((file) => new ParsedPath(file, entityPlatforms, codeownersEntries));
+  const [entityPlatforms, codeowners] = await Promise.all([getEntityPlatforms(), ctx.codeowners()]);
+  return files.map((file) => new ParsedPath(file, entityPlatforms, codeowners ?? undefined));
 }
