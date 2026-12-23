@@ -80,7 +80,7 @@ const scenarios: Record<string, Scenario> = {
     eventType: EventType.PULL_REQUEST_OPENED,
     payload: hueDocsPr("contributor"),
     state: {
-      codeowners: "# Pages\n",
+      codeowners: "source/_integrations/sensor.markdown @home-assistant/core\n",
       files: [{ filename: "source/_integrations/sensor.markdown" }],
       remote: {
         "components/sensor/manifest.json": {

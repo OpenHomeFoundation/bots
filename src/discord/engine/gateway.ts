@@ -263,7 +263,7 @@ function channelReader(client: Client): ChannelReader {
 
 export interface GatewayConfig {
   token: string;
-  /** Tap on every normalized event, used by scripts/capture-discord.ts. */
+  /** Tap on every normalized event, used by script/capture-discord.ts. */
   onEvent?: (event: DiscordEvent) => void;
 }
 

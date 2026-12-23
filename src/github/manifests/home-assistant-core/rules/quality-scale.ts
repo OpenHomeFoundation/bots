@@ -4,6 +4,7 @@ import { on } from "../../../engine/rule.js";
 import type { Effect, Rule, RuleOutput } from "../../../engine/types.js";
 import { isNonIntegrationLabelEvent } from "../../../helpers/integration-domains.js";
 import { fetchIntegrationManifest, QualityScale } from "../../../helpers/integration-manifest.js";
+import { CoreLabel, QUALITY_SCALE_LABEL_PREFIX } from "../labels.js";
 
 type HandledEvent =
   | EventType.PULL_REQUEST_OPENED
@@ -46,7 +47,7 @@ async function evaluate(
     (f) => f.filename.split("/").pop() === "quality_scale.yaml",
   );
   if (touchesQualityScaleYaml) {
-    effects.push({ type: "addLabels", labels: ["quality-scale"] });
+    effects.push({ type: "addLabels", labels: [CoreLabel.QUALITY_SCALE] });
   }
 
   const domains = await domainsOf(ctx);
@@ -60,11 +61,11 @@ async function evaluate(
   }
 
   if (scales.length > 0) {
-    const newLabel = `Quality Scale: ${highestScale(scales)}`;
+    const newLabel = `${QUALITY_SCALE_LABEL_PREFIX}${highestScale(scales)}`;
     effects.push({ type: "addLabels", labels: [newLabel] });
 
     const stale = (await ctx.target.labels()).filter(
-      (n) => n.startsWith("Quality Scale: ") && n !== newLabel,
+      (n) => n.startsWith(QUALITY_SCALE_LABEL_PREFIX) && n !== newLabel,
     );
     if (stale.length > 0) {
       effects.push({ type: "removeLabels", labels: stale });

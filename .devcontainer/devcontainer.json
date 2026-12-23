@@ -1,0 +1,38 @@
+{
+  "name": "OHF Bots",
+  "image": "mcr.microsoft.com/devcontainers/base:debian",
+  "features": {
+    "ghcr.io/devcontainers/features/github-cli:1": {},
+    // Node and pnpm come from .mise.toml, so the pins live in one place.
+    "ghcr.io/devcontainers-extra/features/mise:1": {}
+  },
+  "containerEnv": {
+    "MISE_TRUSTED_CONFIG_PATHS": "${containerWorkspaceFolder}",
+    "MISE_YES": "1"
+  },
+  "remoteEnv": {
+    // mise shims put the pinned node/pnpm on PATH for every process, not only
+    // interactive shells; ~/.local/bin is where the Claude Code installer lands.
+    "PATH": "/home/vscode/.local/share/mise/shims:/home/vscode/.local/bin:${containerEnv:PATH}"
+  },
+  "mounts": [
+    // Keep the container's node_modules apart from the host's: swc, esbuild
+    // and biome ship per-platform binaries.
+    "source=${localWorkspaceFolderBasename}-node_modules,target=${containerWorkspaceFolder}/node_modules,type=volume"
+  ],
+  "postCreateCommand": {
+    "setup": "git config --global --add safe.directory ${containerWorkspaceFolder} && sudo chown vscode:vscode node_modules && mise install && mise run setup",
+    "claude": "curl -fsSL https://claude.ai/install.sh | bash"
+  },
+  "postStartCommand": "mise install && mise run update",
+  "forwardPorts": [8787],
+  "customizations": {
+    "vscode": {
+      "extensions": ["biomejs.biome", "anthropic.claude-code"],
+      "settings": {
+        "editor.defaultFormatter": "biomejs.biome",
+        "editor.formatOnSave": true
+      }
+    }
+  }
+}

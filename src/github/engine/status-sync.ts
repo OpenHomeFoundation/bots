@@ -109,6 +109,7 @@ export async function syncDashboard(
     previous,
     knownSectionIds,
     help: { commandSlug: context.env.COMMAND_SLUG, commands: context.repoConfig.commands },
+    quiet: context.repoConfig.dashboard === "quiet",
   });
   if (result.body === null) {
     return { sections: result.sections, aggregate: result.aggregate, commentUrl: null };
@@ -167,12 +168,12 @@ export async function createCommitStatusWithRetry(
 
 /**
  * Write the single aggregate `ha-bot` commit status on the PR head, deep-
- * linking to the status comment.
+ * linking to the status comment when one exists.
  */
 export async function updateCommitStatus(
   context: RuleContext,
   aggregate: StatusAggregate,
-  commentUrl: string,
+  commentUrl?: string,
 ): Promise<void> {
   if (context.target.kind !== "pull_request") return;
   const headSha = await context.target.headSha();
@@ -195,14 +196,14 @@ export async function updateCommitStatus(
     latest !== undefined &&
     latest.state === aggregate.state &&
     latest.description === aggregate.description &&
-    latest.target_url === commentUrl;
+    (latest.target_url ?? undefined) === commentUrl;
   if (!statusUnchanged) {
     await createCommitStatusWithRetry(context, {
       sha: headSha,
       context: STATUS_CHECK_CONTEXT,
       state: aggregate.state,
       description: aggregate.description,
-      target_url: commentUrl,
+      ...(commentUrl ? { target_url: commentUrl } : {}),
     });
   }
 }

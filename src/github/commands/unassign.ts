@@ -1,6 +1,7 @@
 import type { Command, Effect } from "../engine/types.js";
 import { UsageError } from "../engine/usage-error.js";
 import { fetchIntegrationManifest } from "../helpers/integration-manifest.js";
+import { INTEGRATION_LABEL_PREFIX } from "../labels.js";
 
 export const unassign: Command = {
   name: "unassign",
@@ -19,7 +20,9 @@ export const unassign: Command = {
     const assignees = (await context.target.assigneeLogins()).filter((login) =>
       owners.includes(login.toLowerCase()),
     );
-    const effects: Effect[] = [{ type: "removeLabels", labels: [`integration: ${domain}`] }];
+    const effects: Effect[] = [
+      { type: "removeLabels", labels: [`${INTEGRATION_LABEL_PREFIX}${domain}`] },
+    ];
     if (assignees.length) effects.push({ type: "removeAssignees", assignees });
     return { effects };
   },

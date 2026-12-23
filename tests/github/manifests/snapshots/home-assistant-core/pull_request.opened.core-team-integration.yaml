@@ -1,0 +1,98 @@
+statuses:
+  - id: no-new-integrations
+    title: No new integrations
+    status: skip
+    message: No new integrations added.
+  - id: new-integration-validation
+    title: New integration validation
+    status: skip
+    message: Not a new-integration PR.
+  - id: new-platform-validation
+    title: New platform validation
+    status: skip
+    message: No new platforms added.
+  - id: config-flow-tests
+    title: Config flow tests
+    status: skip
+    message: No new config flows added.
+  - id: forbidden-files
+    title: Forbidden files
+    status: pass
+    message: No forbidden files.
+  - id: docs-missing
+    title: Documentation
+    status: skip
+    message: Not a new integration or platform — no documentation PR required.
+  - id: belongs-together
+    title: Belongs together
+    status: skip
+    message: No pull requests listed.
+  - id: merge-conflict
+    title: Merge conflicts
+    status: pass
+    message: No merge conflicts.
+  - id: merge-target
+    title: Merge target
+    status: pass
+    message: This PR targets `dev`.
+  - id: code-owner-approval
+    title: Code owner approval
+    status: skip
+    message: Touches no platinum integration — no code-owner approval required.
+  - id: pr-template
+    title: PR description
+    status: pass
+    message: The PR description follows the template.
+  - id: type-of-change
+    title: Type of change
+    status: pass
+    message: "Type of change: `bugfix`"
+  - id: title
+    title: PR title
+    status: pass
+    message: The title is clear.
+effects:
+  - type: addLabels
+    labels:
+      - "integration: alert"
+  - type: addLabels
+    labels:
+      - "Quality Scale: internal"
+  - type: addAssignees
+    assignees:
+      - frenck
+  - type: comment
+    body: |-
+      <!-- ha-bot-mention -->
+      <!-- ha-bot-mention-integrations: alert -->
+
+      Hey there @frenck, mind taking a look at this pull request as it has been labeled with an integration (`alert`) you are listed as a [code owner](https://github.com/home-assistant/core/blob/HEAD/CODEOWNERS#L1) for? Thanks!
+      <details><summary>Code owner commands</summary>
+
+      Reply with `@home-assistant <command>`:
+
+      - `update` — Re-runs the bot's checks on the issue or pull request.
+      - `ignore` — Waives a dashboard check: `ignore "<check name>" "<reason>"`. *(author)* — e.g. `@home-assistant ignore "Merge conflicts" "Broken rule, no merge conflicts present"`
+      - `unignore` — Restores a waived dashboard check: `unignore "<check name>"`. *(author)* — e.g. `@home-assistant unignore "Merge conflicts"`
+      - `unassign` — Removes the given integration domain's label and its code owners from the assignees. *(author or code owners)* — e.g. `@home-assistant unassign "opensky"`
+      - `close` — Closes the issue or pull request. *(code owners)*
+      - `reopen` — Reopens the issue or pull request. *(code owners)*
+      - `rename` — Renames the issue or pull request: `rename "<new title>"`. *(code owners)* — e.g. `@home-assistant rename "A more descriptive title"`
+      - `add-label` — Adds a label (needs-more-information, problem in dependency, problem in custom component, problem in config, problem in device, feature-request) to the issue or pull request. *(code owners)* — e.g. `@home-assistant add-label "needs-more-information"`
+      - `remove-label` — Removes a label (needs-more-information, problem in dependency, problem in custom component, problem in config, problem in device, feature-request) from the issue or pull request. *(code owners)* — e.g. `@home-assistant remove-label "needs-more-information"`
+      - `mark-draft` — Marks the pull request as draft. *(code owners)*
+      - `update-branch` — Updates the pull request branch with the base branch. *(code owners)*
+
+      </details>
+  - type: removeLabels
+    labels:
+      - merge-conflict
+  - type: addLabels
+    labels:
+      - bugfix
+  - type: addLabels
+    labels:
+      - small-pr
+  - type: addLabels
+    labels:
+      - core

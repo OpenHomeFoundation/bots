@@ -1,14 +1,13 @@
 import { EventType } from "../engine/event.js";
 import type { RuleContext } from "../engine/model/rule-context.js";
 import { type CheckOutcome, check } from "../engine/rule.js";
+import { SharedLabel } from "../labels.js";
 
 type HandledEvent =
   | EventType.PULL_REQUEST_OPENED
   | EventType.PULL_REQUEST_REOPENED
   | EventType.PULL_REQUEST_SYNCHRONIZE
   | EventType.ON_DEMAND;
-
-export const MERGE_CONFLICT_LABEL = "merge-conflict";
 
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | undefined> {
   const mergeableState = await ctx.target.mergeableState();
@@ -28,15 +27,19 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | 
     return {
       status: "pass",
       message: "Merge status is being recalculated by GitHub.",
-      effects: [{ type: "removeLabels", labels: [MERGE_CONFLICT_LABEL] }],
+      effects: [{ type: "removeLabels", labels: [SharedLabel.MERGE_CONFLICT] }],
     };
   }
 
   const isDirty = mergeableState === "dirty";
+  // A failing row would draft the release.
+  const conflict = isDirty && (await ctx.isMemberReleasePR()) ? "warn" : "fail";
   return {
-    status: isDirty ? "fail" : "pass",
+    status: isDirty ? conflict : "pass",
     message: isDirty ? "Branch has merge conflicts with the base." : "No merge conflicts.",
-    effects: [{ type: isDirty ? "addLabels" : "removeLabels", labels: [MERGE_CONFLICT_LABEL] }],
+    effects: [
+      { type: isDirty ? "addLabels" : "removeLabels", labels: [SharedLabel.MERGE_CONFLICT] },
+    ],
   };
 }
 
@@ -50,5 +53,6 @@ export const mergeConflict = check({
     EventType.PULL_REQUEST_SYNCHRONIZE,
     EventType.ON_DEMAND,
   ],
+  allowReleasePRs: true,
   evaluate,
 });

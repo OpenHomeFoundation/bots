@@ -50,6 +50,31 @@ describe("PullRequest entity", () => {
     expect(github.pulls.get).toHaveBeenCalledTimes(1);
   });
 
+  it("reads whether a GitHub App opened the PR from the seed, else from pulls.get", async () => {
+    const github = createFakeGitHub();
+    github.pulls.get.mockResolvedValue({ data: { user: { login: "dep[bot]", type: "Bot" } } });
+
+    expect(await new PullRequest(github.octokit, REF, { authorIsBot: false }).authorIsBot()).toBe(
+      false,
+    );
+    expect(github.pulls.get).not.toHaveBeenCalled();
+
+    expect(await new PullRequest(github.octokit, REF).authorIsBot()).toBe(true);
+    expect(github.pulls.get).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads when the PR was opened from the seed, else from pulls.get", async () => {
+    const github = createFakeGitHub();
+    github.pulls.get.mockResolvedValue({ data: { created_at: "2026-07-22T06:00:00Z" } });
+
+    const seeded = new PullRequest(github.octokit, REF, { createdAt: "2026-01-01T00:00:00Z" });
+    expect(await seeded.createdAt()).toBe("2026-01-01T00:00:00Z");
+    expect(github.pulls.get).not.toHaveBeenCalled();
+
+    expect(await new PullRequest(github.octokit, REF).createdAt()).toBe("2026-07-22T06:00:00Z");
+    expect(github.pulls.get).toHaveBeenCalledTimes(1);
+  });
+
   it("always hydrates mergeableState, even with a full seed", async () => {
     const github = createFakeGitHub();
     github.pulls.get.mockResolvedValue({ data: { mergeable_state: "dirty" } });

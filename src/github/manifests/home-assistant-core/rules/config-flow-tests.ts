@@ -2,7 +2,6 @@ import { EventType } from "../../../engine/event.js";
 import type { RuleContext } from "../../../engine/model/rule-context.js";
 import { type CheckOutcome, check } from "../../../engine/rule.js";
 import { type ParsedPath, parseFiles } from "../helpers/parse-path.js";
-import { isReleasePR } from "../helpers/release-pr.js";
 
 const CONFIG_FLOW_TESTS_URL =
   "https://developers.home-assistant.io/docs/config_entries_config_flow_handler#testing-your-config-flow";
@@ -54,11 +53,7 @@ async function hasFlowTests(
 }
 
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | undefined> {
-  if (await isReleasePR(ctx.target)) {
-    return { status: "skip", message: "Not checked on release PRs." };
-  }
-
-  const parsed = await parseFiles(ctx, await ctx.target.files());
+  const parsed = await parseFiles(await ctx.target.files());
   const flows = addedFlowDomains(parsed);
   if (flows.length === 0) {
     return { status: "skip", message: "No new config flows added." };

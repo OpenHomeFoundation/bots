@@ -15,9 +15,12 @@ import { mentionCodeOwners } from "../../rules/code-owner-mention.js";
 import { forbiddenFiles } from "../../rules/forbidden-files.js";
 import { mergeConflict } from "../../rules/merge-conflict.js";
 import { mergeTarget } from "../../rules/merge-target.js";
+import { ownerLabels } from "../../rules/owner-labels.js";
 import { pokeStacked } from "../../rules/poke-stacked.js";
+import { prTemplate } from "../../rules/pr-template.js";
 import { setIntegration } from "../../rules/set-integration.js";
 import {
+  CORE_TEAM,
   HomeAssistantRepository,
   homeAssistantLinkRules,
   homeAssistantOrgRules,
@@ -26,6 +29,8 @@ import type { RepoManifest } from "../types.js";
 import { coreForbiddenFiles } from "./forbidden-files.js";
 import { domainsFromFiles } from "./helpers/integration-domains.js";
 import { coreIssueContext } from "./issue-context.js";
+import { CoreLabel } from "./labels.js";
+import { corePRTemplate } from "./pr-template.js";
 import { changeType } from "./rules/change-type.js";
 import { configFlowTests } from "./rules/config-flow-tests.js";
 import { dependencyBump } from "./rules/dependency-bump.js";
@@ -37,6 +42,7 @@ import { issueContext } from "./rules/issue-context.js";
 import { issueLinks } from "./rules/issue-links.js";
 import { newIntegrationValidation } from "./rules/new-integration-validation.js";
 import { newPlatformValidation } from "./rules/new-platform-validation.js";
+import { noNewIntegrations } from "./rules/no-new-integrations.js";
 import { platinumApproval } from "./rules/platinum-approval.js";
 import { qualityScale } from "./rules/quality-scale.js";
 import { title } from "./rules/title.js";
@@ -45,30 +51,32 @@ const componentCodeowners = (domain: string) => `homeassistant/components/${doma
 const domains = integrationDomains(domainsFromFiles);
 
 const MANAGEABLE_LABELS = [
-  "needs-more-information",
-  "problem in dependency",
-  "problem in custom component",
-  "problem in config",
-  "problem in device",
-  "feature-request",
+  CoreLabel.NEEDS_MORE_INFORMATION,
+  CoreLabel.PROBLEM_IN_DEPENDENCY,
+  CoreLabel.PROBLEM_IN_CUSTOM_COMPONENT,
+  CoreLabel.PROBLEM_IN_CONFIG,
+  CoreLabel.PROBLEM_IN_DEVICE,
+  CoreLabel.FEATURE_REQUEST,
 ];
 
 export const homeAssistantCore: RepoManifest = {
   slug: HomeAssistantRepository.CORE,
   aliases: ["justanotherariel/hass_core"], // TODO: remove alias and alias functionality
   dashboard: true,
+  releaseBranches: ["rc", "master"],
   integrationPath: componentCodeowners,
   rules: [
     // Integrations
     setIntegration({ domains }),
     integrationTopRank,
     qualityScale({ domains }),
+    noNewIntegrations,
     newIntegrationValidation,
     newPlatformValidation,
     configFlowTests,
     forbiddenFiles({ base: "dev", files: coreForbiddenFiles }),
     integrationTransport,
-    mentionCodeOwners({ pathPattern: componentCodeowners, domains }),
+    mentionCodeOwners({ pathPattern: componentCodeowners, domains, skipOwners: [CORE_TEAM] }),
     byCodeOwner({ pathPattern: componentCodeowners, domains }),
 
     // Issues
@@ -88,12 +96,17 @@ export const homeAssistantCore: RepoManifest = {
     platinumApproval,
 
     // Classification & process
+    prTemplate({
+      template: corePRTemplate,
+      requireContent: [corePRTemplate.sections.proposedChange],
+    }),
     changeType,
     fileShape,
+    ownerLabels({ [CORE_TEAM]: CoreLabel.CORE }),
     dependencyBump,
     title,
     blockingLabels({
-      "awaiting-frontend": { message: "This PR is awaiting changes to the frontend" },
+      [CoreLabel.AWAITING_FRONTEND]: { message: "This PR is awaiting changes to the frontend" },
     }),
 
     // Org-wide

@@ -22,6 +22,8 @@ export interface PullRequestSeed {
   labels?: string[];
   body?: string | null;
   authorLogin?: string;
+  authorIsBot?: boolean;
+  createdAt?: string;
   assigneeLogins?: string[];
   draft?: boolean;
   headSha?: string;
@@ -114,6 +116,16 @@ export class PullRequest {
 
   authorLogin(): Promise<string> {
     return this.coreField(this.seed.authorLogin, (pr) => pr.user?.login ?? "");
+  }
+
+  /** Whether a GitHub App opened the PR, as opposed to a user account. */
+  authorIsBot(): Promise<boolean> {
+    return this.coreField(this.seed.authorIsBot, (pr) => pr.user?.type === "Bot");
+  }
+
+  /** When the PR was opened, as an ISO 8601 timestamp. */
+  createdAt(): Promise<string> {
+    return this.coreField(this.seed.createdAt, (pr) => pr.created_at);
   }
 
   assigneeLogins(): Promise<string[]> {
