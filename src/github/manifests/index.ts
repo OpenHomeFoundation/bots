@@ -2,7 +2,7 @@ import type { Command, RegistryConfig, RepoConfig, Rule } from "../engine/types.
 import { esphomeOrg } from "./esphome-org.js";
 import { homeAssistantAndroid } from "./home-assistant-android/index.js";
 import { homeAssistantBrands } from "./home-assistant-brands.js";
-import { homeAssistantCompanion } from "./home-assistant-companion.js";
+import { homeAssistantCompanion } from "./home-assistant-companion/index.js";
 import { homeAssistantContributors } from "./home-assistant-contributors.js";
 import { homeAssistantCore } from "./home-assistant-core/index.js";
 import { homeAssistantFrontend } from "./home-assistant-frontend/index.js";
