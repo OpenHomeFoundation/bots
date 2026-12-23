@@ -3,6 +3,9 @@ import { EventType } from "../../../src/github/engine/event.js";
 import type { Rule } from "../../../src/github/engine/types.js";
 import { registryConfig } from "../../../src/github/manifests/index.js";
 import { createMockContext, runRule } from "../helpers/mock-context.js";
+import { loadPRTemplate, renderPRTemplate } from "./pr-template.js";
+
+const TEMPLATE = loadPRTemplate("home-assistant-companion");
 
 const names = (items: readonly { name: string }[]) => items.map((item) => item.name);
 
@@ -37,5 +40,39 @@ describe("home-assistant/companion.home-assistant", () => {
       status: "pending",
     });
     expect((await run([]))?.section?.status).toBe("skip");
+  });
+
+  describe("PR description", () => {
+    const rule = config.rules.find((candidate) => candidate.name === "pr-template") as Rule;
+    const run = (body: string) =>
+      runRule(
+        rule,
+        createMockContext({
+          eventType: EventType.PULL_REQUEST_OPENED,
+          payload: { pull_request: { body } },
+        }),
+      );
+
+    it("passes a filled-in template", async () => {
+      const body = renderPRTemplate(TEMPLATE, {
+        sections: { "Proposed change": "Document the new widget." },
+      });
+
+      expect((await run(body))?.section).toMatchObject({ id: "pr-template", status: "pass" });
+    });
+
+    it("fails an empty proposed change", async () => {
+      const result = await run(TEMPLATE);
+
+      expect(result?.section?.status).toBe("fail");
+      expect(result?.section?.message).toContain("**Proposed change** section is empty");
+    });
+
+    it("fails a description without the checklist", async () => {
+      const result = await run("## Proposed change\n\nDocument the new widget.");
+
+      expect(result?.section?.status).toBe("fail");
+      expect(result?.section?.message).toContain("**Checklist** section is missing");
+    });
   });
 });

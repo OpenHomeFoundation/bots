@@ -17,6 +17,10 @@ const TEMPLATES: Record<string, { path: string; name: string }> = {
     path: ".github/pull_request_template.md",
     name: "home-assistant-android",
   },
+  "home-assistant/companion.home-assistant": {
+    path: ".github/pull_request_template.md",
+    name: "home-assistant-companion",
+  },
   "home-assistant/core": {
     path: ".github/PULL_REQUEST_TEMPLATE.md",
     name: "home-assistant-core",
