@@ -163,11 +163,14 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome> {
   if (/^revert\b/i.test(title)) return { status: "skip", message: "Not checked on reverts." };
 
   const bump = bumpTitle(await pr.files());
-  if (bump && !bump.matches(title)) {
-    return {
-      status: "fail",
-      message: `Rename this PR to \`${bump.suggestion}\` and explain why the bump is needed in the description.`,
-    };
+  if (bump) {
+    // The style checks must not reject the title asked for here, such as for its length.
+    return bump.matches(title)
+      ? { status: "pass", message: "The title is clear." }
+      : {
+          status: "fail",
+          message: `Rename this PR to \`${bump.suggestion}\` and explain why the bump is needed in the description.`,
+        };
   }
 
   const problems = styleProblems(title);

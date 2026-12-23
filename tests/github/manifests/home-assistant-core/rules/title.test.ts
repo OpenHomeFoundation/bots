@@ -104,6 +104,13 @@ describe("title", () => {
       expect(section?.message).toContain(`\`${verb} foo to ${to}\``);
     });
 
+    it("accepts the expected title when it is over the length limit", async () => {
+      const name = "a".repeat(70);
+      expect(
+        await run({ title: `Bump ${name} to 2`, files: pinMove(name, "1", "2") }),
+      ).toMatchObject({ status: "pass" });
+    });
+
     it("treats a frontend release like any other bump", async () => {
       const files = [
         ...pinMove("home-assistant-frontend", "20261028.6", "20261028.8"),
