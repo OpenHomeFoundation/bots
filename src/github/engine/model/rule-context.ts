@@ -163,7 +163,7 @@ export class RuleContext<E extends EventType = EventType> {
 
   /** Whether the bot wrote this comment: anyone can type a marker, so only ours count. */
   isOwnComment(comment: { user?: { login: string } | null }): boolean {
-    return comment.user?.login.toLowerCase() === this.botLogin.toLowerCase();
+    return comment.user?.login === this.botLogin;
   }
 
   repoParams<T extends Record<string, unknown> = Record<string, never>>(
@@ -264,7 +264,7 @@ export class RuleContext<E extends EventType = EventType> {
     return isOrgMember(this.github, this.org.name, login, this.reads.org);
   }
 
-  /** Lowercased member logins of a team; empty on fetch failure. */
+  /** Member logins of a team; empty on fetch failure. */
   teamMembers(teamSlug: string): Promise<string[]> {
     return readTeamMembers(this.github, this.org.name, teamSlug, this.reads.org);
   }

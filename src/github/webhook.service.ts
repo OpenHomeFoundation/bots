@@ -62,9 +62,7 @@ export class WebhookService {
 
     const payload = raw as unknown as WebhookEventPayload;
     const known = KNOWN_EVENT_TYPES.has(rawEventType);
-    const senderLogin = payload.sender?.login ?? "";
-    const ownBotLogin = `${this.env.BOT_SLUG}[bot]`;
-    const selfWebhook = senderLogin.toLowerCase() === ownBotLogin.toLowerCase();
+    const selfWebhook = payload.sender?.login === `${this.env.BOT_SLUG}[bot]`;
 
     // Skip the bot's own writes, but not its close and reopen: PRs that belong
     // together follow those as they follow anyone's.

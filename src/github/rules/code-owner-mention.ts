@@ -57,7 +57,7 @@ if (!MENTION_TEMPLATE.includes(MENTION_MARKER)) {
 interface OwnedIntegration {
   integrationName: string;
   codeownersLine: string;
-  /** Lowercased owner logins, the item's author and skipped owners excluded. */
+  /** Owner logins, the item's author and skipped owners excluded. */
   owners: string[];
 }
 
@@ -74,7 +74,7 @@ function ownedIntegration(
   return {
     integrationName,
     codeownersLine: `https://github.com/${ctx.repo.fullName}/blob/HEAD/CODEOWNERS#L${match.line}`,
-    owners: match.owners.map((o) => o.substring(1).toLowerCase()).filter((usr) => !skip.has(usr)),
+    owners: match.owners.map((o) => o.substring(1)).filter((usr) => !skip.has(usr)),
   };
 }
 
@@ -92,7 +92,7 @@ export function mentionCodeOwners(config: {
   /** Owners as CODEOWNERS writes them (`@org/team`) that are neither mentioned nor assigned. */
   skipOwners?: string[];
 }): Rule {
-  const skipOwners = (config.skipOwners ?? []).map((o) => o.substring(1).toLowerCase());
+  const skipOwners = (config.skipOwners ?? []).map((o) => o.substring(1));
 
   async function handle(ctx: RuleContext<HandledEvent>): Promise<RuleOutput | undefined> {
     if (isNonIntegrationLabelEvent(ctx)) return;
@@ -115,7 +115,7 @@ export function mentionCodeOwners(config: {
     const existing = comments.find((c) => ctx.isOwnComment(c) && isMentionComment(c.body));
     const covered = coveredIntegrations(existing?.body) ?? new Set<string>();
 
-    const skip = new Set([(await ctx.target.authorLogin()).toLowerCase(), ...skipOwners]);
+    const skip = new Set([await ctx.target.authorLogin(), ...skipOwners]);
     const owned = integrationNames
       .map((name) => ownedIntegration(ctx, name, codeowners, config.pathPattern, skip))
       .filter((o) => o !== undefined);
@@ -127,10 +127,10 @@ export function mentionCodeOwners(config: {
       return;
     }
 
-    const assignees = (await ctx.target.assigneeLogins()).map((a) => a.toLowerCase());
-    const commenters = comments.map((c) => c.user?.login?.toLowerCase() ?? "");
+    const assignees = await ctx.target.assigneeLogins();
+    const commenters = comments.map((c) => c.user?.login ?? "");
     // Owners the comment already names stay in it; they've been pinged.
-    const alreadyMentioned = new Set(existing?.body?.toLowerCase().match(/@[\w/-]+/g));
+    const alreadyMentioned = new Set(existing?.body?.match(/@[\w/-]+/g));
 
     const itemLabel = ctx.target.kind === "issue" ? (config.issueLabel ?? "issue") : "pull request";
 

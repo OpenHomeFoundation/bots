@@ -57,7 +57,7 @@ async function approvers(ctx: RuleContext<HandledEvent>): Promise<Set<string>> {
   const latest = new Map<string, string>();
   for (const r of await ctx.target.reviews()) {
     if (r.state === "APPROVED" || r.state === "CHANGES_REQUESTED" || r.state === "DISMISSED") {
-      latest.set(r.user?.login?.toLowerCase() ?? "", r.state);
+      latest.set(r.user?.login ?? "", r.state);
     }
   }
   return new Set([...latest].filter(([, state]) => state === "APPROVED").map(([login]) => login));
@@ -73,7 +73,7 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | 
     };
   }
 
-  const author = (await ctx.target.authorLogin()).toLowerCase();
+  const author = await ctx.target.authorLogin();
   const needReview = [...owners].filter(([, { logins }]) => !logins.includes(author));
   if (needReview.length === 0) return { status: "pass", message: "Authored by a code owner." };
 

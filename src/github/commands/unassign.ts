@@ -18,7 +18,7 @@ export const unassign: Command = {
     const owners = await context.expandTeams(manifest?.codeowners ?? []);
 
     const assignees = (await context.target.assigneeLogins()).filter((login) =>
-      owners.includes(login.toLowerCase()),
+      owners.includes(login),
     );
     const effects: Effect[] = [
       { type: "removeLabels", labels: [`${INTEGRATION_LABEL_PREFIX}${domain}`] },

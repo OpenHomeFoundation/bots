@@ -42,15 +42,14 @@ export function isOrgMember(
   login: string,
   reads: OrgReads,
 ): Promise<boolean> {
-  const key = login.toLowerCase();
-  let inflight = reads.members.get(key);
+  let inflight = reads.members.get(login);
   if (!inflight) {
     let confirmed = confirmedByClient.get(github);
     if (!confirmed) {
       confirmed = new Set();
       confirmedByClient.set(github, confirmed);
     }
-    const member = `${org}/${key}`;
+    const member = `${org}/${login}`;
     inflight = github.orgs
       .checkMembershipForUser({ org, username: login })
       .then(() => {
@@ -64,15 +63,15 @@ export function isOrgMember(
           return false;
         }
         log.warn("isOrgMember: fetch failed", { org, login, error: String(err) });
-        reads.members.delete(key);
+        reads.members.delete(login);
         return confirmed.has(member);
       });
-    reads.members.set(key, inflight);
+    reads.members.set(login, inflight);
   }
   return inflight;
 }
 
-/** Lowercased member logins of a team; empty on fetch failure. */
+/** Member logins of a team; empty on fetch failure. */
 export function readTeamMembers(
   github: Octokit,
   org: string,
@@ -95,7 +94,7 @@ export function readTeamMembers(
     inflight = github
       .paginate(github.teams.listMembersInOrg, { org, team_slug: teamSlug, per_page: 100 })
       .then((data) => {
-        const members = data.map((m) => m.login.toLowerCase());
+        const members = data.map((m) => m.login);
         shared.set(key, { members, fetchedAt: Date.now() });
         return members;
       })
@@ -111,7 +110,7 @@ export function readTeamMembers(
 
 /**
  * Expand a CODEOWNERS-style owner list (users and `@org/team` refs) into
- * lowercased user logins. Non-team entries pass through unchanged.
+ * user logins. Logins are compared as spelled, so owner lists must use GitHub's casing.
  */
 export async function expandTeamRefs(
   github: Octokit,
@@ -119,13 +118,10 @@ export async function expandTeamRefs(
   usersAndTeams: readonly string[],
   reads: OrgReads,
 ): Promise<string[]> {
-  const normalized = usersAndTeams.map((name) =>
-    name.startsWith("@") ? name.substring(1).toLowerCase() : name.toLowerCase(),
-  );
-
   const teamPrefix = `${org}/`;
   const expanded: string[] = [];
-  for (const name of normalized) {
+  for (const entry of usersAndTeams) {
+    const name = entry.replace(/^@/, "");
     if (name.startsWith(teamPrefix)) {
       expanded.push(...(await readTeamMembers(github, org, name.slice(teamPrefix.length), reads)));
     } else {

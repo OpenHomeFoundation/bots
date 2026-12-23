@@ -22,7 +22,7 @@ describe("expandTeamRefs", () => {
       createOrgReads(),
     );
 
-    expect(expanded).toEqual(["balloob", "alice", "bob"]);
+    expect(expanded).toEqual(["balloob", "Alice", "bob"]);
     expect(github.teams.listMembersInOrg).toHaveBeenCalledWith({
       org: "home-assistant",
       team_slug: "core-team",
@@ -55,7 +55,7 @@ describe("isOrgMember", () => {
 
     github.orgs.checkMembershipForUser.mockRejectedValue({ status: 503 });
 
-    expect(await ask(github, "Frenck")).toBe(true);
+    expect(await ask(github, "frenck")).toBe(true);
   });
 
   it("is false when the lookup fails and GitHub never answered", async () => {
