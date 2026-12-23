@@ -34,6 +34,7 @@ import { corePRTemplate } from "./pr-template.js";
 import { changeType } from "./rules/change-type.js";
 import { configFlowTests } from "./rules/config-flow-tests.js";
 import { dependencyBump } from "./rules/dependency-bump.js";
+import { discoveryExemption } from "./rules/discovery-exemption.js";
 import { docsPrPresent } from "./rules/docs-pr-present.js";
 import { fileShape } from "./rules/file-shape.js";
 import { integrationTopRank } from "./rules/integration-top-rank.js";
@@ -70,6 +71,7 @@ export const homeAssistantCore: RepoManifest = {
     setIntegration({ domains }),
     integrationTopRank,
     qualityScale({ domains }),
+    discoveryExemption,
     noNewIntegrations,
     newIntegrationValidation,
     newPlatformValidation,
