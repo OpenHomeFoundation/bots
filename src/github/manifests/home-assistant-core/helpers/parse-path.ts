@@ -1,16 +1,6 @@
 import { log } from "../../../../log.js";
-import type { EventType } from "../../../engine/event.js";
-import {
-  type CodeOwnersEntry,
-  matchCodeOwners,
-  parseCodeOwners,
-} from "../../../engine/model/codeowners.js";
 import { getEntityPlatforms } from "../../../engine/model/component-registry.js";
 import type { ListPullRequestFiles } from "../../../engine/model/pull-request.js";
-import type { RuleContext } from "../../../engine/model/rule-context.js";
-
-/** An integration is "core" iff the core team is one of its code owners. */
-const CORE_CODEOWNER = "@home-assistant/core";
 
 const FILE_TYPES = [
   "core",
@@ -32,6 +22,14 @@ const FILE_TYPES = [
 /** Root folders holding the repo's own tooling rather than Home Assistant code. */
 const TOOLING_ROOTS = new Set(["mypy_plugins", "packages", "script"]);
 
+/** Dot-folders (`.github`, `.claude`, ...) only ever hold CI and editor or agent config. */
+function isToolingRoot(folder: string): boolean {
+  return folder.startsWith(".") || TOOLING_ROOTS.has(folder);
+}
+
+/** Lock files written by `gh aw compile` and `gh actions-lock`. */
+const GENERATED_LOCK = /(\.lock(\.yml)?|-lock\.json)$/;
+
 export type FileType = (typeof FILE_TYPES)[number] | null;
 
 const FILE_TYPE_SET: Set<string> = new Set(FILE_TYPES);
@@ -45,20 +43,16 @@ export class ParsedPath {
   type: FileType = null;
   component: string | null = null;
   platform: string | null = null;
-  core = false;
 
-  constructor(
-    file: ListPullRequestFiles[0],
-    entityPlatforms: Set<string>,
-    codeownersEntries: CodeOwnersEntry[],
-  ) {
+  // The default is for callers that only read `component`, which comes from the path alone.
+  constructor(file: ListPullRequestFiles[0], entityPlatforms: Set<string> = new Set()) {
     this.file = file;
     const parts = file.filename.split("/");
     const rootFolder = parts.length > 1 ? parts.shift() : undefined;
 
-    if (rootFolder && TOOLING_ROOTS.has(rootFolder)) {
+    if (rootFolder && isToolingRoot(rootFolder)) {
       // Generated code stays untyped, like homeassistant/generated/.
-      if (parts.includes("generated")) return;
+      if (parts.includes("generated") || GENERATED_LOCK.test(file.filename)) return;
       this.type = parts[1] === "tests" ? "test" : "tooling";
       return;
     }
@@ -71,7 +65,6 @@ export class ParsedPath {
     if (!subfolder) return;
 
     if (!["components", "fixtures", "generated"].includes(subfolder)) {
-      this.core = true;
       // `subfolder` is a file sitting directly in the root folder.
       if (parts.length === 0) {
         this.type = "core";
@@ -110,15 +103,14 @@ export class ParsedPath {
     } else {
       this.type = "component";
     }
-
-    // An integration is core iff @home-assistant/core owns it in CODEOWNERS.
-    this.core =
-      matchCodeOwners(this.file.filename, codeownersEntries)?.owners.includes(CORE_CODEOWNER) ??
-      false;
   }
 
   get additions() {
     return this.file.additions;
+  }
+
+  get deletions() {
+    return this.file.deletions;
   }
 
   get status() {
@@ -136,18 +128,9 @@ export class ParsedPath {
 
 /**
  * Parse a PR's changed files into ParsedPath[], resolving the entity-platform
- * set (fetched from core, cached) and the repo's CODEOWNERS from the rule
- * context. `.core` is derived per file from CODEOWNERS; no CODEOWNERS (null)
- * means integrations classify as non-core.
+ * set (fetched from core, cached).
  */
-export async function parseFiles(
-  ctx: RuleContext<EventType>,
-  files: ListPullRequestFiles,
-): Promise<ParsedPath[]> {
-  const [entityPlatforms, codeownersContent] = await Promise.all([
-    getEntityPlatforms(),
-    ctx.codeownersContent(),
-  ]);
-  const codeownersEntries = parseCodeOwners(codeownersContent ?? "");
-  return files.map((file) => new ParsedPath(file, entityPlatforms, codeownersEntries));
+export async function parseFiles(files: ListPullRequestFiles): Promise<ParsedPath[]> {
+  const entityPlatforms = await getEntityPlatforms();
+  return files.map((file) => new ParsedPath(file, entityPlatforms));
 }

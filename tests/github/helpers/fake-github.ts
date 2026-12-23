@@ -34,6 +34,8 @@ export interface FakeWorld {
   members?: string[];
   /** team slug → member logins. */
   teamMembers?: Record<string, string[]>;
+  /** Open pull requests (pulls.list) on this repo's own branches, filtered by `head` or `base`. */
+  openPullRequests?: { number: number; head: string; base: string }[];
   /** pulls.listReviews page. */
   reviews?: Record<string, unknown>[];
   /** issues.get response body. */
@@ -74,6 +76,9 @@ type Endpoint = Mock<(params: Record<string, unknown>) => Promise<EndpointResult
  * the code sent (reconstructed from path + query + body).
  */
 export interface FakeEndpoints {
+  apps: {
+    listReposAccessibleToInstallation: Endpoint;
+  };
   issues: {
     createComment: Endpoint;
     updateComment: Endpoint;
@@ -88,6 +93,7 @@ export interface FakeEndpoints {
     update: Endpoint;
   };
   pulls: {
+    list: Endpoint;
     get: Endpoint;
     listFiles: Endpoint;
     listReviews: Endpoint;
@@ -145,7 +151,21 @@ interface Route {
 }
 
 const ROUTES: Route[] = [
+  // --- Installation ---
+  {
+    method: "GET",
+    regex: /^\/installation\/repositories$/,
+    keys: [],
+    endpoint: (g) => g.apps.listReposAccessibleToInstallation,
+  },
+
   // --- Pull requests ---
+  {
+    method: "GET",
+    regex: /^\/repos\/([^/]+)\/([^/]+)\/pulls$/,
+    keys: ["owner", "repo"],
+    endpoint: (g) => g.pulls.list,
+  },
   {
     method: "GET",
     regex: /^\/repos\/([^/]+)\/([^/]+)\/pulls\/(\d+)$/,
@@ -325,6 +345,11 @@ export function createFakeGitHub(world: FakeWorld = {}): FakeGitHub {
   const comments: StoredComment[] = [];
 
   const endpoints: FakeEndpoints = {
+    apps: {
+      listReposAccessibleToInstallation: endpointFn(async () => ({
+        data: { total_count: 0, repositories: [] },
+      })),
+    },
     issues: {
       createComment: endpointFn(async (params) => {
         const p = params as { owner: string; repo: string; issue_number: number; body: string };
@@ -359,6 +384,19 @@ export function createFakeGitHub(world: FakeWorld = {}): FakeGitHub {
       update: endpointFn(async () => ({ data: {} })),
     },
     pulls: {
+      list: endpointFn(async (params) => {
+        const p = params as { owner: string; repo: string; head?: string; base?: string };
+        const repo = { full_name: `${p.owner}/${p.repo}` };
+        return {
+          data: (world.openPullRequests ?? [])
+            .filter((pr) => (p.base ? p.base === pr.base : p.head === `${p.owner}:${pr.head}`))
+            .map((pr) => ({
+              number: pr.number,
+              head: { ref: pr.head, repo },
+              base: { ref: pr.base, repo },
+            })),
+        };
+      }),
       get: endpointFn(async (params) => {
         // GitHub always serves the number and base repo; ON_DEMAND contexts are built from them.
         const p = params as { owner: string; repo: string; pull_number: number };
@@ -453,7 +491,10 @@ export function createFakeGitHub(world: FakeWorld = {}): FakeGitHub {
           response?.data ?? { message: message ?? `fake GitHub: ${method} ${url.pathname}` },
         );
       }
-      return toResponse(result?.status ?? 200, result?.data ?? {}, result?.headers);
+      const response = toResponse(result?.status ?? 200, result?.data ?? {}, result?.headers);
+      // Pagination reads the URL back off the response; a constructed Response has none.
+      Object.defineProperty(response, "url", { value: url.href });
+      return response;
     }
 
     throw new Error(`fake GitHub: unstubbed route ${method} ${url.pathname}`);

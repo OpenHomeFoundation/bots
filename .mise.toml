@@ -4,7 +4,7 @@
 
 [tools]
 node = "26"
-pnpm = "12.18.0" # keep in sync with package.json's packageManager
+pnpm = "12.26.0" # keep in sync with package.json's packageManager
 
 [env]
 # Loaded into every task's environment when present; missing file is ignored.
@@ -75,7 +75,7 @@ run = "pnpm run scrub"
 [tasks.capture-discord]
 description = "Capture Discord gateway fixtures (needs DISCORD_TOKEN)"
 depends = ["build"]
-run = "node scripts/capture-discord.ts"
+run = "node script/capture-discord.ts"
 
 [tasks.sync-templates]
 description = "Vendor the upstream PR templates and re-render fixture bodies"

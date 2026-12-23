@@ -8,6 +8,7 @@ import { followParent } from "../rules/follow-parent.js";
 import type { PrLinks } from "../rules/linked-prs.js";
 import { pokeLinked } from "../rules/poke-linked.js";
 import { readyForReview } from "../rules/ready-for-review.js";
+import { siblingApproval } from "../rules/sibling-approval.js";
 import { wth } from "../rules/wth.js";
 import { Organization, type OrgManifest } from "./types.js";
 
@@ -24,11 +25,15 @@ export enum HomeAssistantRepository {
   FRONTEND = "home-assistant/frontend",
   HOME_ASSISTANT_IO = "home-assistant/home-assistant.io",
   IOS = "home-assistant/iOS",
+  MOBILE_APPS_FCM_PUSH = "home-assistant/mobile-apps-fcm-push",
   MY_HOME_ASSISTANT = "home-assistant/my.home-assistant.io",
   OPERATING_SYSTEM = "home-assistant/operating-system",
   SUPERVISED_INSTALLER = "home-assistant/supervised-installer",
   SUPERVISOR = "home-assistant/supervisor",
 }
+
+/** The core team as CODEOWNERS names it. */
+export const CORE_TEAM = "@home-assistant/core";
 
 const {
   ANDROID,
@@ -39,24 +44,39 @@ const {
   FRONTEND,
   HOME_ASSISTANT_IO,
   IOS,
+  MOBILE_APPS_FCM_PUSH,
   SUPERVISOR,
 } = HomeAssistantRepository;
 
+/** Each repo with the repos its PRs pair with. */
+type PairedRepos = readonly (readonly [
+  HomeAssistantRepository,
+  readonly HomeAssistantRepository[],
+])[];
+
+/** Repo names are case-insensitive on GitHub, so paired repos are looked up in lower case. */
+const pairedRepos = (entries: PairedRepos) =>
+  new Map<string, string[]>(
+    entries.map(([repo, others]) => [repo.toLowerCase(), others.map((slug) => slug.toLowerCase())]),
+  );
+
 /**
  * Each repo whose PRs follow code (docs, brands), with the code repos it
- * follows. One entry per pair, as the code side's view follows from it; any
- * other two repos don't pair.
+ * follows. One entry per pair, as the code side's view follows from it.
  */
-const FOLLOWS = new Map<string, string[]>(
-  (
-    [
-      [HOME_ASSISTANT_IO, [CORE, FRONTEND, SUPERVISOR]],
-      [CONTRIBUTORS_HOME_ASSISTANT, [CORE, FRONTEND, SUPERVISOR, ANDROID, IOS]],
-      [COMPANION_HOME_ASSISTANT, [ANDROID, IOS]],
-      [BRANDS, [CORE]],
-    ] as const
-  ).map(([follower, code]) => [follower.toLowerCase(), code.map((slug) => slug.toLowerCase())]),
-);
+const FOLLOWS = pairedRepos([
+  [HOME_ASSISTANT_IO, [CORE, FRONTEND, SUPERVISOR]],
+  [CONTRIBUTORS_HOME_ASSISTANT, [CORE, FRONTEND, SUPERVISOR, ANDROID, IOS]],
+  [COMPANION_HOME_ASSISTANT, [ANDROID, IOS]],
+  [BRANDS, [CORE]],
+]);
+
+/**
+ * Code repos whose PRs have to be merged together. One entry per pair, read
+ * from both sides; any two repos listed neither here nor in {@link FOLLOWS}
+ * don't pair.
+ */
+const MERGED_TOGETHER = pairedRepos([[MOBILE_APPS_FCM_PUSH, [ANDROID]]]);
 
 /** Where home-assistant PR templates list the PRs that belong together. */
 export const homeAssistantPrLinks: PrLinks = {
@@ -84,6 +104,9 @@ export const homeAssistantPrLinks: PrLinks = {
     const [a, b] = [slugOf(self).toLowerCase(), slugOf(other).toLowerCase()];
     if (FOLLOWS.get(a)?.includes(b)) return "parent";
     if (FOLLOWS.get(b)?.includes(a)) return "child";
+    if (MERGED_TOGETHER.get(a)?.includes(b) || MERGED_TOGETHER.get(b)?.includes(a)) {
+      return "sibling";
+    }
     return null;
   },
 };
@@ -104,6 +127,12 @@ export const homeAssistantLinkRules: Rule[] = [
  * top-to-bottom list of everything that runs on the repo.
  */
 export const homeAssistantOrgRules: Rule[] = [wth, draftOnChangesRequested, readyForReview, cla];
+
+/**
+ * What the repos of {@link MERGED_TOGETHER} run on top of the link rules, so
+ * neither half of a change lands alone.
+ */
+export const homeAssistantSiblingRules: Rule[] = [siblingApproval(homeAssistantPrLinks)];
 
 /** Every org repo without a manifest of its own. */
 export const homeAssistantOrg: OrgManifest = {

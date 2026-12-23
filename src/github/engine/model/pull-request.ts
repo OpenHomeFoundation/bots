@@ -18,17 +18,30 @@ export type IssueComments = RestEndpointMethodTypes["issues"]["listComments"]["r
  * settled value, so it always comes from hydration.
  */
 export interface PullRequestSeed {
+  title?: string;
   labels?: string[];
   body?: string | null;
   authorLogin?: string;
+  authorIsBot?: boolean;
+  createdAt?: string;
   assigneeLogins?: string[];
   draft?: boolean;
   headSha?: string;
+  headBranch?: string | null;
   baseRef?: string;
   merged?: boolean;
   state?: "open" | "closed";
   nodeId?: string;
   locked?: boolean;
+}
+
+/** A PR's head branch when it lives in the base repo; null when it is a fork's. */
+export function inRepoHeadBranch(pr: {
+  head?: { ref?: string; repo?: { full_name: string } | null };
+  base?: { repo?: { full_name: string } };
+}): string | null {
+  const baseRepo = pr.base?.repo?.full_name;
+  return pr.head?.ref && baseRepo && pr.head.repo?.full_name === baseRepo ? pr.head.ref : null;
 }
 
 /**
@@ -89,6 +102,10 @@ export class PullRequest {
     return pick(await this.hydrate());
   }
 
+  title(): Promise<string> {
+    return this.coreField(this.seed.title, (pr) => pr.title);
+  }
+
   labels(): Promise<string[]> {
     return this.coreField(this.seed.labels, (pr) => pr.labels.map((l) => l.name));
   }
@@ -99,6 +116,16 @@ export class PullRequest {
 
   authorLogin(): Promise<string> {
     return this.coreField(this.seed.authorLogin, (pr) => pr.user?.login ?? "");
+  }
+
+  /** Whether a GitHub App opened the PR, as opposed to a user account. */
+  authorIsBot(): Promise<boolean> {
+    return this.coreField(this.seed.authorIsBot, (pr) => pr.user?.type === "Bot");
+  }
+
+  /** When the PR was opened, as an ISO 8601 timestamp. */
+  createdAt(): Promise<string> {
+    return this.coreField(this.seed.createdAt, (pr) => pr.created_at);
   }
 
   assigneeLogins(): Promise<string[]> {
@@ -113,6 +140,10 @@ export class PullRequest {
 
   headSha(): Promise<string> {
     return this.coreField(this.seed.headSha, (pr) => pr.head.sha);
+  }
+
+  headBranch(): Promise<string | null> {
+    return this.coreField(this.seed.headBranch, inRepoHeadBranch);
   }
 
   baseRef(): Promise<string> {

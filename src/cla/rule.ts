@@ -3,25 +3,33 @@ import { EventType } from "../github/engine/event.js";
 import type { RuleContext } from "../github/engine/model/rule-context.js";
 import { type CheckOutcome, on } from "../github/engine/rule.js";
 import type { Effect, Rule, RuleOutput } from "../github/engine/types.js";
+import { SharedLabel } from "../github/labels.js";
 import { codeSpan } from "../util/markdown.js";
 import { type ClaStore, postgresClaStore } from "./store.js";
 
-export const CLA_NEEDED_LABEL = "cla-needed";
-export const CLA_ERROR_LABEL = "cla-error";
-export const CLA_RECHECK_LABEL = "cla-recheck";
+// Bot accounts that are not masked as bots: the email on their commits and,
+// where GitHub links that email to an account, its login.
+const IGNORED_AUTHORS: { email: string; login?: string }[] = [
+  { email: "travis@travis-ci.org" },
+  { email: "ImgBotHelp@gmail.com", login: "ImgBotApp" },
+  { email: "support@lokalise.com" },
+  { email: "github-action@users.noreply.github.com" },
+  { email: "cursoragent@cursor.com", login: "cursoragent" },
+  { email: "noreply@anthropic.com", login: "claude" },
+];
+const IGNORED_AUTHOR_EMAILS = new Set(IGNORED_AUTHORS.map((a) => a.email));
+const IGNORED_AUTHOR_LOGINS = new Set(
+  IGNORED_AUTHORS.flatMap((a) => (a.login ? [a.login.toLowerCase()] : [])),
+);
 
-/** The legacy bot labelled signed PRs; stripped so it can't contradict `cla-needed`. */
-const LEGACY_CLA_SIGNED_LABEL = "cla-signed";
-
-// Bot accounts that are not masked as bots.
-const IGNORED_AUTHOR_EMAILS = new Set([
-  "travis@travis-ci.org",
-  "ImgBotHelp@gmail.com",
-  "support@lokalise.com",
-  "github-action@users.noreply.github.com",
-  "cursoragent@cursor.com",
-  "noreply@anthropic.com",
-]);
+/** Whether nobody can sign for this account: a GitHub App or an ignored author. */
+function neverSigns(account: { bot: boolean; login?: string; email?: string }): boolean {
+  return (
+    account.bot ||
+    IGNORED_AUTHOR_EMAILS.has(account.email ?? "") ||
+    IGNORED_AUTHOR_LOGINS.has(account.login?.toLowerCase() ?? "")
+  );
+}
 
 // Repositories that do not contain code.
 const IGNORED_REPOSITORIES = new Set([
@@ -70,6 +78,7 @@ type HandledEvent =
   | EventType.PULL_REQUEST_REOPENED
   | EventType.PULL_REQUEST_SYNCHRONIZE
   | EventType.PULL_REQUEST_LABELED
+  | EventType.PULL_REQUEST_READY_FOR_REVIEW
   | EventType.ON_DEMAND;
 
 function signLink(ctx: RuleContext<HandledEvent>): string {
@@ -78,11 +87,12 @@ function signLink(ctx: RuleContext<HandledEvent>): string {
 }
 
 /**
- * The CLA check. Every human commit author must have a signature on file;
- * commits not linked to a GitHub account can't be checked at all and fail
- * with instructions. Unsigned authors are recorded as pending signers so the
- * /cla-sign endpoint can find this PR when they sign — signing adds the
- * `cla-recheck` label, whose labeled event re-runs this check.
+ * The CLA check. Every human commit author and whoever opened the PR must
+ * have a signature on file; commits not linked to a GitHub account can't be
+ * checked at all and fail with instructions. Those still to sign are recorded
+ * as pending signers so the /cla-sign endpoint can find this PR and
+ * re-evaluate it when they sign; the `cla-recheck` label re-runs the check by
+ * hand.
  */
 export function claCheck(getStore: (env: Env) => ClaStore | undefined): Rule {
   async function evaluate(ctx: RuleContext<HandledEvent>): Promise<ClaOutcome | undefined> {
@@ -91,15 +101,20 @@ export function claCheck(getStore: (env: Env) => ClaStore | undefined): Rule {
     const store = getStore(ctx.env);
     if (!store) return;
 
-    const effects: Effect[] = [{ type: "removeLabels", labels: [LEGACY_CLA_SIGNED_LABEL] }];
+    const effects: Effect[] = [{ type: "removeLabels", labels: [SharedLabel.CLA_SIGNED] }];
     if ("label" in ctx.event) {
-      if (ctx.event.label !== CLA_RECHECK_LABEL) return;
-      effects.push({ type: "removeLabels", labels: [CLA_RECHECK_LABEL] });
+      if (ctx.event.label !== SharedLabel.CLA_RECHECK) return;
+      effects.push({ type: "removeLabels", labels: [SharedLabel.CLA_RECHECK] });
     }
 
     const commits = await ctx.target.commits();
     const relevant = commits.filter(
-      (c) => c.author?.type !== "Bot" && !IGNORED_AUTHOR_EMAILS.has(c.commit?.author?.email ?? ""),
+      (c) =>
+        !neverSigns({
+          bot: c.author?.type === "Bot",
+          login: c.author?.login,
+          email: c.commit?.author?.email,
+        }),
     );
 
     const unlinked = relevant.filter((c) => !c.author?.login);
@@ -126,11 +141,16 @@ export function claCheck(getStore: (env: Env) => ClaStore | undefined): Rule {
           marker: CLA_UNLINKED_COMMENT_MARKER,
           body: unlinkedCommitsComment(await ctx.target.authorLogin(), commitList),
         },
-        effects: [...effects, { type: "addLabels", labels: [CLA_ERROR_LABEL] }],
+        effects: [...effects, { type: "addLabels", labels: [SharedLabel.CLA_ERROR] }],
       };
     }
 
     const shasByLogin = new Map<string, string[]>();
+    // A squash merge makes whoever opened the PR the author of what lands.
+    const opener = await ctx.target.authorLogin();
+    if (opener && !neverSigns({ bot: await ctx.target.authorIsBot(), login: opener })) {
+      shasByLogin.set(opener, []);
+    }
     for (const c of relevant) {
       const login = c.author?.login;
       if (!login) continue;
@@ -157,15 +177,16 @@ export function claCheck(getStore: (env: Env) => ClaStore | undefined): Rule {
         summary: "At least one contributor needs to sign the CLA.",
         message:
           `${who} — please [sign our Contributor License Agreement](${signLink(ctx)}). ` +
-          `We can review and accept this pull request once every commit author has signed.`,
-        effects: [...effects, { type: "addLabels", labels: [CLA_NEEDED_LABEL] }],
+          `We can review and accept this pull request once its opener and every commit author ` +
+          `have signed.`,
+        effects: [...effects, { type: "addLabels", labels: [SharedLabel.CLA_NEEDED] }],
       };
     }
 
-    effects.push({ type: "removeLabels", labels: [CLA_NEEDED_LABEL, CLA_ERROR_LABEL] });
+    effects.push({ type: "removeLabels", labels: [SharedLabel.CLA_NEEDED, SharedLabel.CLA_ERROR] });
     const message =
-      relevant.length === 0
-        ? "All commit authors are bots — nothing to sign."
+      shasByLogin.size === 0
+        ? "Everyone involved is a bot — nothing to sign."
         : "Everyone involved has signed the CLA.";
     return { status: "pass", summary: message, message, effects };
   }
@@ -177,10 +198,15 @@ export function claCheck(getStore: (env: Env) => ClaStore | undefined): Rule {
    * - **Modern** (dashboard repos): the outcome is a check row; the engine
    *   owns the aggregate commit status and draft-on-failure.
    * - **Legacy**: the rule owns its merge gate (`cla-bot` commit status) and
-   *   explains failures in a one-time comment, like the legacy bot did.
+   *   explains failures in a one-time comment, like the legacy bot did. It
+   *   also drafts the PR itself, as no engine does that here.
    */
   async function handle(ctx: RuleContext<HandledEvent>): Promise<RuleOutput | undefined> {
     if ((await ctx.target.state()) !== "open") return;
+    // The engine re-drafts a failing dashboard PR that goes ready on its own.
+    if (ctx.event.type === EventType.PULL_REQUEST_READY_FOR_REVIEW && ctx.repoConfig.dashboard) {
+      return;
+    }
     const outcome = await evaluate(ctx);
     if (!outcome) return;
 
@@ -201,26 +227,32 @@ export function claCheck(getStore: (env: Env) => ClaStore | undefined): Rule {
       description: outcome.summary,
       targetUrl: outcome.status === "pass" ? undefined : signLink(ctx),
     });
-    if (outcome.status !== "pass" && !outcome.comment) {
-      effects.push({
-        type: "commentOnce",
-        marker: CLA_COMMENT_MARKER,
-        body: legacyClaComment(outcome.message),
-      });
+    if (outcome.status !== "pass") {
+      effects.push({ type: "convertToDraft" });
+      if (!outcome.comment) {
+        effects.push({
+          type: "commentOnce",
+          marker: CLA_COMMENT_MARKER,
+          body: legacyClaComment(outcome.message),
+        });
+      }
     }
     return { effects };
   }
 
   return {
     name: "cla",
-    description: "Requires every commit author to have signed the Contributor License Agreement.",
+    description:
+      "Requires every commit author and the PR opener to have signed the Contributor License Agreement.",
     statusSections: [{ id: "cla", title: "CLA", waivableBy: "member" }],
+    allowReleasePRs: true,
     events: on(
       [
         EventType.PULL_REQUEST_OPENED,
         EventType.PULL_REQUEST_REOPENED,
         EventType.PULL_REQUEST_SYNCHRONIZE,
         EventType.PULL_REQUEST_LABELED,
+        EventType.PULL_REQUEST_READY_FOR_REVIEW,
         EventType.ON_DEMAND,
       ],
       handle,

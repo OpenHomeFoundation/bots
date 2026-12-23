@@ -1,0 +1,75 @@
+statuses:
+  - id: no-new-integrations
+    title: No new integrations
+    status: skip
+    message: No new integrations added.
+  - id: new-integration-validation
+    title: New integration validation
+    status: skip
+    message: Not a new-integration PR.
+  - id: new-platform-validation
+    title: New platform validation
+    status: skip
+    message: No new platforms added.
+  - id: config-flow-tests
+    title: Config flow tests
+    status: skip
+    message: No new config flows added.
+  - id: forbidden-files
+    title: Forbidden files
+    status: pass
+    message: No forbidden files.
+  - id: docs-missing
+    title: Documentation
+    status: skip
+    message: Not a new integration or platform — no documentation PR required.
+  - id: belongs-together
+    title: Belongs together
+    status: skip
+    message: No pull requests listed.
+  - id: merge-conflict
+    title: Merge conflicts
+    status: pass
+    message: No merge conflicts.
+  - id: merge-target
+    title: Merge target
+    status: pass
+    message: This PR targets `dev`.
+  - id: code-owner-approval
+    title: Code owner approval
+    status: skip
+    message: Touches no platinum integration — no code-owner approval required.
+  - id: pr-template
+    title: PR description
+    status: pass
+    message: The PR description follows the template.
+  - id: type-of-change
+    title: Type of change
+    status: pass
+    message: "Type of change: `bugfix`"
+  - id: title
+    title: PR title
+    status: pass
+    message: The title is clear.
+effects:
+  - type: addLabels
+    labels:
+      - "integration: alert"
+  - type: addLabels
+    labels:
+      - "Quality Scale: internal"
+  - type: addAssignees
+    assignees:
+      - frenck
+  - type: removeLabels
+    labels:
+      - merge-conflict
+  - type: addLabels
+    labels:
+      - bugfix
+  - type: addLabels
+    labels:
+      - small-pr
+  - type: addLabels
+    labels:
+      - core
