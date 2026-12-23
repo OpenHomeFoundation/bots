@@ -108,6 +108,8 @@ const scenarios: Record<string, Scenario> = {
           quality_scale: "internal",
           codeowners: ["@home-assistant/core", "@frenck"],
         },
+        "analytics.home-assistant.io": ANALYTICS,
+        "www.home-assistant.io/integrations.json": INTEGRATIONS,
       },
     },
   },
