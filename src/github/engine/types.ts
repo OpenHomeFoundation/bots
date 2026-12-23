@@ -132,7 +132,19 @@ export interface StatusSectionClaim {
 export interface Rule {
   name: string;
   description: string;
+  /**
+   * `false` skips items opened by automation (Renovate, Dependabot, …, see
+   * `BOT_AUTHORS`): it fills in no template and sets its own labels. Who sent
+   * the event doesn't matter.
+   */
   allowBots?: boolean;
+  /**
+   * Set `true` for a rule that also runs on a member's PR into one of the
+   * repo's release branches (`releaseBranches`). Rules sit those out by
+   * default: such a PR ships work that was reviewed and labelled on PRs of
+   * its own.
+   */
+  allowReleasePRs?: boolean;
   /**
    * Status sections this rule may emit. The dispatcher takes the union
    * across all rules registered for the repo/org and uses it to sweep stale
@@ -162,14 +174,26 @@ export interface Command extends CommandHelpEntry {
   handle(context: CommandContext): Promise<RuleOutput | undefined>;
 }
 
+/**
+ * How the PR dashboard behaves on a repo:
+ * - `true`: always post the dashboard comment (including a greeting on PR open).
+ * - `"quiet"`: stay silent until a check needs attention (`fail`, `pending`,
+ *   `warn`) or a template block is visible, while still writing the aggregate
+ *   `ha-bot` commit status. Once a comment exists, it updates normally.
+ * - `false` / omitted: no dashboard.
+ */
+export type DashboardMode = boolean | "quiet";
+
 /** What the bot runs on one repository. */
 export interface RepoConfig {
   /** Every rule that runs on this repo, in display order. */
   rules: Rule[];
   /** Comment commands (`@<slug> <name>`) available on this repo. */
   commands: Command[];
-  /** Enable the PR dashboard on this repo */
-  dashboard?: boolean;
+  /** Enable the PR dashboard on this repo (`"quiet"` only comments when something needs attention). */
+  dashboard?: DashboardMode;
+  /** Branches the repo releases from; backs {@link RuleContext.isMemberReleasePR}. */
+  releaseBranches?: string[];
   /**
    * CODEOWNERS path of an integration domain (e.g. `hue` →
    * `homeassistant/components/hue/*`); backs the code-owner permission check.

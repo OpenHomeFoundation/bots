@@ -17,7 +17,12 @@ import type {
 } from "../../webhook-events.js";
 import { EventType, type RuleEvent, type RuleEventOf } from "../event.js";
 import { type RegistryConfig, type RepoConfig, resolveRepo } from "../types.js";
-import { type CodeownersReads, createCodeownersReads, readCodeowners } from "./codeowners.js";
+import {
+  type CodeOwners,
+  type CodeownersReads,
+  createCodeownersReads,
+  readCodeowners,
+} from "./codeowners.js";
 import { type GetIssueResponse, Issue, type IssueSeed } from "./issue.js";
 import {
   createMilestoneReads,
@@ -32,7 +37,12 @@ import {
   type OrgReads,
   readTeamMembers,
 } from "./org-membership.js";
-import { type GetPullRequestResponse, PullRequest, type PullRequestSeed } from "./pull-request.js";
+import {
+  type GetPullRequestResponse,
+  inRepoHeadBranch,
+  PullRequest,
+  type PullRequestSeed,
+} from "./pull-request.js";
 import { createRepoFileReads, type RepoFileReads, readRepoFile } from "./repo-file.js";
 
 /**
@@ -195,8 +205,8 @@ export class RuleContext<E extends EventType = EventType> {
 
   // --- Reads (glue over the codeowners / org-membership modules) ---
 
-  /** Raw CODEOWNERS content at HEAD, or null if the repo has none. */
-  codeownersContent(): Promise<string | null> {
+  /** The parsed CODEOWNERS file at HEAD, or null if the repo has none. */
+  codeowners(): Promise<CodeOwners | null> {
     return readCodeowners(this.github, this.repo, this.reads.codeowners);
   }
 
@@ -227,7 +237,42 @@ export class RuleContext<E extends EventType = EventType> {
     return pr;
   }
 
-  /** Whether the login is an organization member; false on any failure. */
+  /**
+   * Open pull requests in this repo whose head is the given branch of this
+   * repo (not a fork's branch of the same name), with the branch each targets.
+   */
+  async openPullRequestsFrom(branch: string): Promise<{ number: number; baseRef: string }[]> {
+    const { data } = await this.github.pulls.list(
+      this.repoParams({ state: "open" as const, head: `${this.repo.owner}:${branch}` }),
+    );
+    return data.map((pr) => ({ number: pr.number, baseRef: pr.base.ref }));
+  }
+
+  /**
+   * Open pull requests in this repo that target the given branch (the first
+   * hundred), each with its head branch when that lives in this repo.
+   */
+  async openPullRequestsInto(
+    branch: string,
+  ): Promise<{ number: number; headBranch: string | null }[]> {
+    const { data } = await this.github.pulls.list(
+      this.repoParams({ state: "open" as const, base: branch, per_page: 100 }),
+    );
+    return data.map((pr) => ({ number: pr.number, headBranch: inRepoHeadBranch(pr) }));
+  }
+
+  /**
+   * Whether a member opened this PR into one of the repo's release branches.
+   * Always false on a repo that declares none.
+   */
+  async isMemberReleasePR(): Promise<boolean> {
+    const pr = this.target;
+    const branches = this.repoConfig.releaseBranches ?? [];
+    if (pr.kind !== "pull_request" || branches.length === 0) return false;
+    return branches.includes(await pr.baseRef()) && (await this.hasMember(await pr.authorLogin()));
+  }
+
+  /** Whether the login is an organization member; see {@link isOrgMember} for failed lookups. */
   hasMember(login: string): Promise<boolean> {
     return isOrgMember(this.github, this.org.name, login, this.reads.org);
   }
@@ -238,7 +283,7 @@ export class RuleContext<E extends EventType = EventType> {
   }
 
   /** Expand a CODEOWNERS owner list (users and `@org/team` refs) into logins. */
-  expandTeams(usersAndTeams: string[]): Promise<string[]> {
+  expandTeams(usersAndTeams: readonly string[]): Promise<string[]> {
     return expandTeamRefs(this.github, this.org.name, usersAndTeams, this.reads.org);
   }
 }
@@ -269,13 +314,15 @@ export type WebhookEventPayload =
 interface PullRequestLike {
   number: number;
   node_id?: string;
+  title?: string;
   labels?: { name: string }[];
   body?: string | null;
-  user?: { login: string } | null;
+  user?: { login: string; type?: string } | null;
+  created_at?: string;
   assignees?: ({ login: string } | null)[] | null;
   draft?: boolean;
-  head?: { sha: string };
-  base?: { ref: string };
+  head?: { sha: string; ref?: string; repo?: { full_name: string } | null };
+  base?: { ref: string; repo?: { full_name: string } };
   merged?: boolean | null;
   state?: string;
   locked?: boolean;
@@ -283,14 +330,18 @@ interface PullRequestLike {
 
 function seedFromPullRequestLike(pr: PullRequestLike): PullRequestSeed {
   return {
+    ...(typeof pr.title === "string" ? { title: pr.title } : {}),
     ...(pr.labels ? { labels: pr.labels.map((l) => l.name) } : {}),
     ...(pr.body !== undefined ? { body: pr.body } : {}),
     ...(pr.user?.login ? { authorLogin: pr.user.login } : {}),
+    ...(pr.user?.type ? { authorIsBot: pr.user.type === "Bot" } : {}),
+    ...(pr.created_at ? { createdAt: pr.created_at } : {}),
     ...(pr.assignees
       ? { assigneeLogins: pr.assignees.flatMap((a) => (a?.login ? [a.login] : [])) }
       : {}),
     ...(typeof pr.draft === "boolean" ? { draft: pr.draft } : {}),
     ...(pr.head?.sha ? { headSha: pr.head.sha } : {}),
+    ...(pr.head?.ref && pr.base?.repo ? { headBranch: inRepoHeadBranch(pr) } : {}),
     ...(pr.base?.ref ? { baseRef: pr.base.ref } : {}),
     ...(typeof pr.merged === "boolean" ? { merged: pr.merged } : {}),
     ...(pr.state === "open" || pr.state === "closed" ? { state: pr.state } : {}),
@@ -358,7 +409,11 @@ function eventFromPayload(payload: WebhookEventPayload, eventType: EventType): R
     }
     case EventType.PULL_REQUEST_EDITED: {
       const p = payload as PullRequestEditedEvent;
-      return { type: eventType, previousBody: p.changes?.body?.from };
+      return {
+        type: eventType,
+        previousBody: p.changes?.body?.from,
+        previousBaseRef: p.changes?.base?.ref.from,
+      };
     }
     case EventType.PULL_REQUEST_CLOSED: {
       const p = payload as PullRequestClosedEvent;

@@ -2,7 +2,9 @@ import { EventType } from "../../../engine/event.js";
 import type { RuleContext } from "../../../engine/model/rule-context.js";
 import { on } from "../../../engine/rule.js";
 import type { Effect, Rule, RuleOutput } from "../../../engine/types.js";
+import { addsNewIntegration } from "../helpers/new-integration.js";
 import { type ParsedPath, parseFiles } from "../helpers/parse-path.js";
+import { CoreLabel } from "../labels.js";
 
 const SMALL_PR_THRESHOLD = 30;
 
@@ -36,16 +38,6 @@ function hasTests(parsed: ParsedPath[]): boolean {
   return parsed.some((f) => f.type === "test");
 }
 
-function touchesCore(parsed: ParsedPath[]): boolean {
-  return parsed.some((f) => f.core);
-}
-
-export function addsNewIntegration(parsed: ParsedPath[]): boolean {
-  return parsed.some(
-    (f) => f.type === "component" && f.status === "added" && f.filename === "__init__.py",
-  );
-}
-
 function addsPlatform(parsed: ParsedPath[]): boolean {
   // Platform files added as part of a brand-new integration are first-commit
   // scaffolding, not the addition of a platform to an existing integration —
@@ -59,11 +51,11 @@ function removesPlatform(parsed: ParsedPath[]): boolean {
 }
 
 function isSmall(parsed: ParsedPath[]): boolean {
-  const additions = parsed.reduce(
-    (total, f) => (f.type === "test" || f.type === null ? total : total + f.additions),
-    0,
-  );
-  return additions < SMALL_PR_THRESHOLD;
+  const counted = parsed.filter((f) => f.type !== "test" && f.type !== null);
+  const additions = counted.reduce((total, f) => total + f.additions, 0);
+  const deletions = counted.reduce((total, f) => total + f.deletions, 0);
+  // A large removal takes as long to review as a large addition.
+  return Math.max(additions, deletions) < SMALL_PR_THRESHOLD;
 }
 
 function isMetadataOnly(parsed: ParsedPath[]): boolean {
@@ -71,14 +63,13 @@ function isMetadataOnly(parsed: ParsedPath[]): boolean {
 }
 
 const RULES: { label: string; matches: (parsed: ParsedPath[]) => boolean }[] = [
-  { label: "config-flow", matches: configFlow },
-  { label: "has-tests", matches: hasTests },
-  { label: "core", matches: touchesCore },
-  { label: "new-integration", matches: addsNewIntegration },
-  { label: "new-platform", matches: addsPlatform },
-  { label: "remove-platform", matches: removesPlatform },
-  { label: "small-pr", matches: isSmall },
-  { label: "metadata-only", matches: isMetadataOnly },
+  { label: CoreLabel.CONFIG_FLOW, matches: configFlow },
+  { label: CoreLabel.HAS_TESTS, matches: hasTests },
+  { label: CoreLabel.NEW_INTEGRATION, matches: addsNewIntegration },
+  { label: CoreLabel.NEW_PLATFORM, matches: addsPlatform },
+  { label: CoreLabel.REMOVE_PLATFORM, matches: removesPlatform },
+  { label: CoreLabel.SMALL_PR, matches: isSmall },
+  { label: CoreLabel.METADATA_ONLY, matches: isMetadataOnly },
 ];
 
 type HandledEvent =
@@ -89,7 +80,7 @@ type HandledEvent =
 
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<RuleOutput | undefined> {
   const files = await ctx.target.files();
-  const parsed = await parseFiles(ctx, files);
+  const parsed = await parseFiles(files);
   const current = new Set(await ctx.target.labels());
 
   const toAdd: string[] = [];
@@ -112,7 +103,7 @@ export const fileShape: Rule = {
   name: "file-shape",
   description:
     "Labels PRs based on the shape of their changed files (`config-flow`, " +
-    "`has-tests`, `core`, `new-platform`, `remove-platform`, `small-pr`, " +
+    "`has-tests`, `new-platform`, `remove-platform`, `small-pr`, " +
     "`metadata-only`) and removes any of those labels that no longer apply.",
   events: on(
     [

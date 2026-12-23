@@ -36,6 +36,7 @@ const AWESOME_MANIFEST = {
 };
 
 const ANALYTICS = { integrations: { hue: 150000, mqtt: 90000 } };
+const INTEGRATIONS = { hue: { integration_type: "hub" }, mqtt: { integration_type: "hub" } };
 
 const HUE_CODEOWNERS = "homeassistant/components/hue/* @balloob\n";
 
@@ -82,6 +83,7 @@ const HUE_STATE = {
   remote: {
     "components/hue/manifest.json": HUE_MANIFEST,
     "analytics.home-assistant.io": ANALYTICS,
+    "www.home-assistant.io/integrations.json": INTEGRATIONS,
   },
 };
 
@@ -90,6 +92,26 @@ const scenarios: Record<string, Scenario> = {
     eventType: EventType.PULL_REQUEST_OPENED,
     payload: prPayload("opened"),
     state: HUE_STATE,
+  },
+
+  // The core team is labelled for, but neither mentioned nor assigned.
+  "pull_request.opened.core-team-integration": {
+    eventType: EventType.PULL_REQUEST_OPENED,
+    payload: prPayload("opened"),
+    state: {
+      files: [{ filename: "homeassistant/components/alert/__init__.py", additions: 12 }],
+      codeowners: "/homeassistant/components/alert/ @home-assistant/core @frenck\n",
+      remote: {
+        "components/alert/manifest.json": {
+          domain: "alert",
+          name: "Alert",
+          quality_scale: "internal",
+          codeowners: ["@home-assistant/core", "@frenck"],
+        },
+        "analytics.home-assistant.io": ANALYTICS,
+        "www.home-assistant.io/integrations.json": INTEGRATIONS,
+      },
+    },
   },
 
   "pull_request.opened.all-change-types": {
@@ -116,7 +138,10 @@ const scenarios: Record<string, Scenario> = {
       title: "Bump aiohttp to 3.99.0",
       body: prBody({ checked: ["dependency"], text: "Bump aiohttp to 3.99.0." }),
     }),
-    state: { files: [{ filename: "requirements_all.txt", additions: 2 }] },
+    state: {
+      files: [{ filename: "requirements_all.txt", additions: 2 }],
+      codeowners: HUE_CODEOWNERS,
+    },
   },
 
   "pull_request.opened.new-integration-no-docs": {
@@ -234,6 +259,7 @@ const scenarios: Record<string, Scenario> = {
       remote: {
         "components/hue/manifest.json": HUE_MANIFEST,
         "analytics.home-assistant.io": ANALYTICS,
+        "www.home-assistant.io/integrations.json": INTEGRATIONS,
       },
     },
   },
@@ -270,6 +296,7 @@ const scenarios: Record<string, Scenario> = {
       remote: {
         "components/hue/manifest.json": HUE_MANIFEST,
         "analytics.home-assistant.io": ANALYTICS,
+        "www.home-assistant.io/integrations.json": INTEGRATIONS,
       },
     },
   },
@@ -309,6 +336,7 @@ const scenarios: Record<string, Scenario> = {
       remote: {
         "components/hue/manifest.json": HUE_MANIFEST,
         "analytics.home-assistant.io": ANALYTICS,
+        "www.home-assistant.io/integrations.json": INTEGRATIONS,
       },
     },
   },

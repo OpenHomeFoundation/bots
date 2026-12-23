@@ -42,6 +42,7 @@ export interface CheckConfig<E extends EventType, S = never> {
    */
   evaluate: (ctx: RuleContext<E>, state: S | undefined) => Promise<CheckOutcome<S> | undefined>;
   allowBots?: boolean;
+  allowReleasePRs?: boolean;
   /**
    * Target state this check runs in. Outside it, `evaluate` isn't called and
    * nothing is emitted and the dashboard keeps its last rows. Defaults to
@@ -79,6 +80,7 @@ export function check<E extends EventType, S = never>(config: CheckConfig<E, S>)
     name: config.id,
     description: config.description,
     allowBots: config.allowBots,
+    allowReleasePRs: config.allowReleasePRs,
     statusSections: [{ id: config.id, title: config.title, waivableBy: config.waivableBy }],
     events: on(config.events, handler),
   };

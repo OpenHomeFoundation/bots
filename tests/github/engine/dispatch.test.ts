@@ -34,8 +34,40 @@ const noBotRule: Rule = {
   events: { [EventType.PULL_REQUEST_OPENED]: async () => undefined },
 };
 
+const releaseRule: Rule = {
+  name: "release-rule",
+  description: "",
+  allowReleasePRs: true,
+  events: { [EventType.PULL_REQUEST_OPENED]: async () => undefined },
+};
+
+/** A PR into `base` on a repo running `rules`, by a member unless told otherwise. */
+function releaseContext(opts: {
+  rules: Rule[];
+  base: string;
+  member?: boolean;
+  releaseBranches?: string[];
+}) {
+  const github = createFakeGitHub();
+  if (opts.member ?? true) github.orgs.checkMembershipForUser.mockResolvedValue({ status: 204 });
+  return createMockContext({
+    github,
+    registry: {
+      repositories: {
+        "home-assistant/core": {
+          rules: opts.rules,
+          commands: [],
+          releaseBranches: opts.releaseBranches,
+        },
+      },
+    },
+    eventType: EventType.PULL_REQUEST_OPENED,
+    payload: { pull_request: { head: { sha: "abc123" }, base: { ref: opts.base } } },
+  });
+}
+
 describe("matchRules", () => {
-  it("matches repo rule with correct event type", () => {
+  it("matches repo rule with correct event type", async () => {
     const config: RegistryConfig = {
       repositories: { "home-assistant/core": { rules: [testRule], commands: [] } },
     };
@@ -43,12 +75,12 @@ describe("matchRules", () => {
       registry: config,
       eventType: EventType.PULL_REQUEST_OPENED,
     });
-    const matched = matchRules(context);
+    const matched = await matchRules(context);
     expect(matched).toHaveLength(1);
     expect(matched[0].name).toBe("test-rule");
   });
 
-  it("does not match rule with wrong event type", () => {
+  it("does not match rule with wrong event type", async () => {
     const config: RegistryConfig = {
       repositories: { "home-assistant/core": { rules: [testRule], commands: [] } },
     };
@@ -56,11 +88,11 @@ describe("matchRules", () => {
       registry: config,
       eventType: EventType.PULL_REQUEST_CLOSED,
     });
-    const matched = matchRules(context);
+    const matched = await matchRules(context);
     expect(matched).toHaveLength(0);
   });
 
-  it("does not match rule for different repo", () => {
+  it("does not match rule for different repo", async () => {
     const config: RegistryConfig = {
       repositories: { "home-assistant/frontend": { rules: [testRule], commands: [] } },
     };
@@ -68,11 +100,24 @@ describe("matchRules", () => {
       registry: config,
       eventType: EventType.PULL_REQUEST_OPENED,
     });
-    const matched = matchRules(context);
+    const matched = await matchRules(context);
     expect(matched).toHaveLength(0);
   });
 
-  it("filters out bots when allowBots is false", () => {
+  it("skips bot-opened PRs when allowBots is false, even on a human's event", async () => {
+    const config: RegistryConfig = {
+      repositories: { "home-assistant/core": { rules: [noBotRule], commands: [] } },
+    };
+    const context = createMockContext({
+      registry: config,
+      eventType: EventType.PULL_REQUEST_OPENED,
+      payload: { pull_request: { user: { login: "renovate[bot]", type: "Bot" } } },
+    });
+    const matched = await matchRules(context);
+    expect(matched).toHaveLength(0);
+  });
+
+  it("runs allowBots: false rules on a bot's event on a human's PR", async () => {
     const config: RegistryConfig = {
       repositories: { "home-assistant/core": { rules: [noBotRule], commands: [] } },
     };
@@ -81,24 +126,79 @@ describe("matchRules", () => {
       eventType: EventType.PULL_REQUEST_OPENED,
       payload: { sender: { login: "dependabot[bot]", type: "Bot" } },
     });
-    const matched = matchRules(context);
-    expect(matched).toHaveLength(0);
+    const matched = await matchRules(context);
+    expect(matched).toHaveLength(1);
   });
 
-  it("allows bots by default", () => {
+  it("runs allowBots: false rules on PRs an AI agent opened for a person", async () => {
+    const config: RegistryConfig = {
+      repositories: { "home-assistant/core": { rules: [noBotRule], commands: [] } },
+    };
+    const context = createMockContext({
+      registry: config,
+      eventType: EventType.PULL_REQUEST_OPENED,
+      payload: {
+        sender: { login: "claude[bot]", type: "Bot" },
+        pull_request: { user: { login: "claude[bot]", type: "Bot" } },
+      },
+    });
+    const matched = await matchRules(context);
+    expect(matched).toHaveLength(1);
+  });
+
+  it("runs on bot-opened PRs by default", async () => {
     const config: RegistryConfig = {
       repositories: { "home-assistant/core": { rules: [testRule], commands: [] } },
     };
     const context = createMockContext({
       registry: config,
       eventType: EventType.PULL_REQUEST_OPENED,
-      payload: { sender: { login: "dependabot[bot]", type: "Bot" } },
+      payload: {
+        sender: { login: "renovate[bot]", type: "Bot" },
+        pull_request: { user: { login: "renovate[bot]", type: "Bot" } },
+      },
     });
-    const matched = matchRules(context);
+    const matched = await matchRules(context);
     expect(matched).toHaveLength(1);
   });
 
-  it("returns empty for unknown repo/org", () => {
+  it.each(["rc", "master"])(
+    "runs only allowReleasePRs: true rules on a member's PR into %s",
+    async (base) => {
+      const context = releaseContext({
+        rules: [testRule, releaseRule],
+        base,
+        releaseBranches: ["rc", "master"],
+      });
+      expect((await matchRules(context)).map((rule) => rule.name)).toEqual(["release-rule"]);
+    },
+  );
+
+  it("runs every rule on a release branch PR by anyone else", async () => {
+    const context = releaseContext({
+      rules: [testRule],
+      base: "rc",
+      member: false,
+      releaseBranches: ["rc", "master"],
+    });
+    expect(await matchRules(context)).toHaveLength(1);
+  });
+
+  it("runs every rule on a member's PR into any other branch", async () => {
+    const context = releaseContext({
+      rules: [testRule],
+      base: "dev",
+      releaseBranches: ["rc", "master"],
+    });
+    expect(await matchRules(context)).toHaveLength(1);
+  });
+
+  it("runs every rule on a repo that declares no release branches", async () => {
+    const context = releaseContext({ rules: [testRule], base: "master" });
+    expect(await matchRules(context)).toHaveLength(1);
+  });
+
+  it("returns empty for unknown repo/org", async () => {
     const config: RegistryConfig = {
       repositories: {},
     };
@@ -106,7 +206,7 @@ describe("matchRules", () => {
       registry: config,
       eventType: EventType.PULL_REQUEST_OPENED,
     });
-    const matched = matchRules(context);
+    const matched = await matchRules(context);
     expect(matched).toHaveLength(0);
   });
 });
@@ -560,6 +660,73 @@ describe("dispatch", () => {
 
       await dispatch(context);
 
+      expect(github.graphql).not.toHaveBeenCalled();
+    });
+
+    it("on a bot-opened PR, a failing section of an allowBots: false rule does not re-draft", async () => {
+      const github = createFakeGitHub();
+      github.issues.listComments.mockResolvedValue({ data: [dashboardComment("fail")] });
+
+      const config: RegistryConfig = {
+        repositories: {
+          "home-assistant/core": {
+            rules: [{ ...claimsX, allowBots: false }],
+            commands: [],
+            dashboard: true,
+          },
+        },
+      };
+      const context = createMockContext({
+        registry: config,
+        eventType: EventType.PULL_REQUEST_READY_FOR_REVIEW,
+        github,
+        payload: {
+          pull_request: {
+            draft: false,
+            node_id: "PR_NODE_READY",
+            user: { login: "renovate[bot]", type: "Bot" },
+          },
+        },
+      });
+
+      await dispatch(context);
+
+      expect(github.graphql).not.toHaveBeenCalled();
+    });
+
+    it("drops the rows of rules that sit a PR out once it is retargeted onto a release branch", async () => {
+      const github = createFakeGitHub();
+      const url = "https://github.com/ha/c/pull/1#issuecomment-1";
+      github.issues.listComments.mockResolvedValue({
+        data: [{ ...dashboardComment("fail"), html_url: url }],
+      });
+      github.orgs.checkMembershipForUser.mockResolvedValue({ status: 204 });
+
+      const config: RegistryConfig = {
+        repositories: {
+          "home-assistant/core": {
+            rules: [claimsX],
+            commands: [],
+            dashboard: true,
+            releaseBranches: ["rc", "master"],
+          },
+        },
+      };
+      const context = createMockContext({
+        registry: config,
+        eventType: EventType.PULL_REQUEST_EDITED,
+        github,
+        payload: { action: "edited", pull_request: { base: { ref: "master" } } },
+      });
+
+      await dispatch(context);
+
+      expect(github.issues.updateComment).toHaveBeenCalledWith(
+        expect.objectContaining({ body: expect.not.stringContaining("section:x") }),
+      );
+      expect(github.repos.createCommitStatus).toHaveBeenCalledWith(
+        expect.objectContaining({ context: "ha-bot", state: "success" }),
+      );
       expect(github.graphql).not.toHaveBeenCalled();
     });
 
@@ -1444,5 +1611,283 @@ describe("status comment ownership", () => {
       expect.stringContaining("convertPullRequestToDraft"),
       expect.anything(),
     );
+  });
+});
+
+describe("quiet dashboard", () => {
+  function statusRule(
+    events: EventType | EventType[],
+    statuses: StatusSection[],
+    name = "check-rule",
+  ): Rule {
+    const eventList = Array.isArray(events) ? events : [events];
+    return {
+      name,
+      description: "",
+      statusSections: statuses.map(({ id, title }) => ({ id, title })),
+      events: on(eventList, async () => ({ statuses })),
+    };
+  }
+
+  function makeQuietGitHub() {
+    return createFakeGitHub({
+      pullRequest: {
+        number: 1,
+        node_id: "PR_NODE_1",
+        state: "open",
+        draft: false,
+        title: "Test PR",
+        body: "",
+        user: { login: "author" },
+        labels: [],
+        head: { sha: "abc123", ref: "feature" },
+        base: {
+          ref: "dev",
+          repo: {
+            name: "frontend",
+            full_name: "home-assistant/frontend",
+            owner: { login: "home-assistant" },
+          },
+        },
+      },
+    });
+  }
+
+  function makeContext(github: FakeGitHub, eventType: EventType, rules: Rule[]) {
+    return createMockContext({
+      registry: {
+        repositories: {
+          "home-assistant/frontend": { rules, commands: [], dashboard: "quiet" },
+        },
+      },
+      eventType,
+      github,
+      payload: {
+        repository: {
+          name: "frontend",
+          full_name: "home-assistant/frontend",
+          owner: { login: "home-assistant" },
+        },
+      },
+    });
+  }
+
+  it("stays silent on PR open when all checks pass or skip, while writing the commit status", async () => {
+    const github = createFakeGitHub();
+    const rule = statusRule(EventType.PULL_REQUEST_OPENED, [
+      { id: "cla", title: "CLA", status: "pass", message: "Signed." },
+      { id: "links", title: "Links", status: "skip", message: "None." },
+    ]);
+
+    await dispatch(makeContext(github, EventType.PULL_REQUEST_OPENED, [rule]));
+
+    expect(github.issues.createComment).not.toHaveBeenCalled();
+    expect(github.issues.updateComment).not.toHaveBeenCalled();
+    expect(github.pulls.get).not.toHaveBeenCalled();
+    expect(github.repos.createCommitStatus).toHaveBeenCalledWith(
+      expect.objectContaining({
+        context: "ha-bot",
+        state: "success",
+        description: "All checks passed (1 skipped)",
+      }),
+    );
+    expect(github.repos.createCommitStatus.mock.calls[0][0]).not.toHaveProperty("target_url");
+  });
+
+  it("writes a passing commit status on PR open even when no rules emit statuses", async () => {
+    const github = createFakeGitHub();
+
+    await dispatch(makeContext(github, EventType.PULL_REQUEST_OPENED, []));
+
+    expect(github.issues.createComment).not.toHaveBeenCalled();
+    expect(github.repos.createCommitStatus).toHaveBeenCalledWith(
+      expect.objectContaining({
+        context: "ha-bot",
+        state: "success",
+        description: "All checks passed",
+      }),
+    );
+  });
+
+  it("posts the dashboard, links commit status, and drafts when a check fails", async () => {
+    const github = createFakeGitHub();
+    const rule = statusRule(EventType.PULL_REQUEST_OPENED, [
+      { id: "cla", title: "CLA", status: "fail", message: "Sign the CLA." },
+    ]);
+
+    await dispatch(makeContext(github, EventType.PULL_REQUEST_OPENED, [rule]));
+
+    expect(github.issues.createComment).toHaveBeenCalledTimes(1);
+    expect(github.issues.updateComment).toHaveBeenCalledTimes(1);
+    expect(github.repos.createCommitStatus).toHaveBeenCalledWith(
+      expect.objectContaining({
+        context: "ha-bot",
+        state: "failure",
+        description: "1 check failing",
+        target_url: expect.stringContaining("#issuecomment-"),
+      }),
+    );
+    expect(github.graphql).toHaveBeenCalledWith(
+      expect.stringContaining("convertPullRequestToDraft"),
+      expect.anything(),
+    );
+  });
+
+  it("posts the dashboard when a check warns", async () => {
+    const github = createFakeGitHub();
+    const rule = statusRule(EventType.PULL_REQUEST_OPENED, [
+      { id: "links", title: "Belongs together", status: "warn", message: "One-way link." },
+    ]);
+
+    await dispatch(makeContext(github, EventType.PULL_REQUEST_OPENED, [rule]));
+
+    expect(github.issues.createComment).toHaveBeenCalledTimes(1);
+    expect(github.repos.createCommitStatus).toHaveBeenCalledWith(
+      expect.objectContaining({
+        context: "ha-bot",
+        state: "success",
+        description: "All checks passed (1 warning)",
+        target_url: expect.stringContaining("#issuecomment-"),
+      }),
+    );
+    expect(github.graphql).not.toHaveBeenCalled();
+  });
+
+  it("baselines via ON_DEMAND on synchronize when no comment exists and stays silent if all pass", async () => {
+    const github = makeQuietGitHub();
+    const claRule = statusRule(
+      [EventType.PULL_REQUEST_SYNCHRONIZE, EventType.ON_DEMAND],
+      [{ id: "cla", title: "CLA", status: "pass", message: "Signed." }],
+      "cla",
+    );
+    const linksRule = statusRule(
+      [EventType.PULL_REQUEST_OPENED, EventType.ON_DEMAND],
+      [{ id: "links", title: "Belongs together", status: "skip", message: "None." }],
+      "belongs-together",
+    );
+
+    await dispatch(makeContext(github, EventType.PULL_REQUEST_SYNCHRONIZE, [claRule, linksRule]));
+
+    expect(github.issues.createComment).not.toHaveBeenCalled();
+    expect(github.repos.createCommitStatus).toHaveBeenCalledTimes(1);
+    expect(github.repos.createCommitStatus).toHaveBeenCalledWith(
+      expect.objectContaining({
+        context: "ha-bot",
+        state: "success",
+        description: "All checks passed (1 skipped)",
+      }),
+    );
+  });
+
+  it("does not publish a green status from a partial edit when another rule is failing", async () => {
+    const github = makeQuietGitHub();
+    const linksRule = statusRule(
+      [EventType.PULL_REQUEST_EDITED, EventType.ON_DEMAND],
+      [{ id: "links", title: "Belongs together", status: "skip", message: "None." }],
+      "belongs-together",
+    );
+    const claRule = statusRule(
+      [EventType.PULL_REQUEST_OPENED, EventType.ON_DEMAND],
+      [{ id: "cla", title: "CLA", status: "fail", message: "Sign the CLA." }],
+      "cla",
+    );
+
+    await dispatch(makeContext(github, EventType.PULL_REQUEST_EDITED, [linksRule, claRule]));
+
+    expect(github.issues.createComment).toHaveBeenCalledTimes(1);
+    expect(github.repos.createCommitStatus).toHaveBeenCalledWith(
+      expect.objectContaining({
+        context: "ha-bot",
+        state: "failure",
+        description: "1 check failing",
+      }),
+    );
+    expect(github.repos.createCommitStatus).not.toHaveBeenCalledWith(
+      expect.objectContaining({ state: "success" }),
+    );
+    expect(github.graphql).toHaveBeenCalledWith(
+      expect.stringContaining("convertPullRequestToDraft"),
+      expect.anything(),
+    );
+  });
+
+  it("posts the dashboard when a later event introduces a pending check", async () => {
+    const github = makeQuietGitHub();
+    const rule = statusRule(
+      [EventType.PULL_REQUEST_LABELED, EventType.ON_DEMAND],
+      [
+        {
+          id: "blocking-label-wait-for-backend",
+          title: "Blocking: wait for backend",
+          status: "pending",
+          message: "Waiting on backend.",
+        },
+      ],
+    );
+
+    await dispatch(makeContext(github, EventType.PULL_REQUEST_LABELED, [rule]));
+
+    expect(github.issues.createComment).toHaveBeenCalledTimes(1);
+    expect(github.repos.createCommitStatus).toHaveBeenCalledWith(
+      expect.objectContaining({
+        context: "ha-bot",
+        state: "failure",
+        description: "1 check waiting",
+        target_url: expect.stringContaining("#issuecomment-"),
+      }),
+    );
+    expect(github.graphql).not.toHaveBeenCalled();
+  });
+
+  it("updates an existing dashboard comment once all checks pass", async () => {
+    const github = createFakeGitHub();
+    const failing = { id: "cla", title: "CLA", status: "fail" as const, message: "Sign." };
+    github.comments.push({
+      id: 42,
+      html_url: "https://github.com/home-assistant/frontend/pull/1#issuecomment-42",
+      user: { login: BOT_LOGIN },
+      body: renderStatus([failing], "home-assistant/frontend"),
+    });
+    const rule = statusRule(EventType.PULL_REQUEST_SYNCHRONIZE, [
+      { id: "cla", title: "CLA", status: "pass", message: "Signed." },
+    ]);
+
+    await dispatch(makeContext(github, EventType.PULL_REQUEST_SYNCHRONIZE, [rule]));
+
+    expect(github.issues.createComment).not.toHaveBeenCalled();
+    expect(github.issues.updateComment).toHaveBeenCalledWith(
+      expect.objectContaining({
+        comment_id: 42,
+        body: expect.stringContaining("Everything's in order!"),
+      }),
+    );
+    expect(github.repos.createCommitStatus).toHaveBeenCalledWith(
+      expect.objectContaining({
+        context: "ha-bot",
+        state: "success",
+        target_url: "https://github.com/home-assistant/frontend/pull/1#issuecomment-42",
+      }),
+    );
+  });
+
+  it("skips rewriting an unchanged quiet commit status when target_url is null", async () => {
+    const github = createFakeGitHub();
+    github.repos.listCommitStatusesForRef.mockResolvedValue({
+      data: [
+        {
+          context: "ha-bot",
+          state: "success",
+          description: "All checks passed",
+          target_url: null,
+        },
+      ],
+    });
+    const rule = statusRule(EventType.ON_DEMAND, [
+      { id: "cla", title: "CLA", status: "pass", message: "Signed." },
+    ]);
+
+    await dispatch(makeContext(github, EventType.ON_DEMAND, [rule]));
+
+    expect(github.repos.createCommitStatus).not.toHaveBeenCalled();
   });
 });

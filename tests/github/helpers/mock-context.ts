@@ -69,7 +69,7 @@ export function createMockPayload(overrides: Record<string, unknown> = {}) {
       base: { ref: "dev" },
       labels: [],
       body: "",
-      user: { login: "testuser" },
+      user: { login: "testuser", type: "User" },
       state: "open",
       draft: false,
       merged: false,

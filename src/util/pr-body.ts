@@ -63,8 +63,8 @@ function extractIssueURLLinks(body: string | null): ItemRef[] {
   }));
 }
 
-// A listed line holds a handful of refs; the cap keeps a crafted body cheap.
-const MAX_LINE = 1000;
+// A line read for refs or checkbox text is short; the cap keeps a crafted body cheap.
+export const MAX_LINE = 1000;
 
 const visibleText = (text: string) =>
   text.replace(/\[([^\][]*)\](?:\[[^\][]*\]|\([^()]*\))/g, "$1").trim();

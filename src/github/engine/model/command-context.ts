@@ -1,18 +1,17 @@
 import type { Octokit } from "@octokit/rest";
 import type { Env } from "../../../env.js";
 import { log } from "../../../log.js";
+import { INTEGRATION_LABEL_PREFIX } from "../../labels.js";
 import type { IssueCommentCreatedEvent } from "../../webhook-events.js";
 import { EventType } from "../event.js";
 import type { RegistryConfig } from "../types.js";
-import { matchCodeOwners, parseCodeOwners } from "./codeowners.js";
+import { type CodeOwners, matchCodeOwners } from "./codeowners.js";
 import {
   RuleContext,
   type RuleContextParams,
   senderFromLogin,
   targetFromPayload,
 } from "./rule-context.js";
-
-const INTEGRATION_LABEL_PREFIX = "integration: ";
 
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -130,9 +129,9 @@ export class CommandContext extends RuleContext<EventType.ISSUE_COMMENT_CREATED>
     const { integrationPath } = this.repoConfig;
     if (!integrationPath) return false;
 
-    let content: string | null;
+    let codeowners: CodeOwners | null;
     try {
-      content = await this.codeownersContent();
+      codeowners = await this.codeowners();
     } catch (err) {
       log.warn("senderIsCodeOwner: CODEOWNERS fetch failed", {
         repository: this.repo.fullName,
@@ -140,9 +139,9 @@ export class CommandContext extends RuleContext<EventType.ISSUE_COMMENT_CREATED>
       });
       return false;
     }
-    if (!content) return false;
+    if (!codeowners) return false;
 
-    const match = matchCodeOwners(integrationPath(domains[0]), parseCodeOwners(content));
+    const match = matchCodeOwners(integrationPath(domains[0]), codeowners);
     if (!match) return false;
     const owners = await this.expandTeams(match.owners);
     return owners.includes(this.sender.login.toLowerCase());
