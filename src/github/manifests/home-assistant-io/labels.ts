@@ -3,6 +3,8 @@
  * are listed with the site sections they stand for, in `sections.ts`.
  */
 export const IoLabel = {
+  /** The PR changes a page the core team owns. */
+  CORE: "core",
   NEEDS_MORE_INFORMATION: "needs-more-information",
   /**
    * Internal integrations need less documentation than the rest, so reviewers
