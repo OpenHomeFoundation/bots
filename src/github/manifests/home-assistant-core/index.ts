@@ -76,7 +76,7 @@ export const homeAssistantCore: RepoManifest = {
     configFlowTests,
     forbiddenFiles({ base: "dev", files: coreForbiddenFiles }),
     integrationTransport,
-    mentionCodeOwners({ pathPattern: componentCodeowners, domains }),
+    mentionCodeOwners({ pathPattern: componentCodeowners, domains, skipOwners: [CORE_TEAM] }),
     byCodeOwner({ pathPattern: componentCodeowners, domains }),
 
     // Issues
