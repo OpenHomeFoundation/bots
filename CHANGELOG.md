@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.16.0](https://github.com/OpenHomeFoundation/bots/compare/v0.15.0...v0.16.0) (2026-12-23)
+
+
+### ✨ New features
+
+* **core:** accept split and existing config flow tests in config-flow-tests ([#186](https://github.com/OpenHomeFoundation/bots/issues/186)) ([50128d7](https://github.com/OpenHomeFoundation/bots/commit/50128d76768b4090d35ff3809fc9a71292764e43))
+
+
+### 🐛 Bug fixes
+
+* **core:** skip the title style checks on single dependency bumps ([#258](https://github.com/OpenHomeFoundation/bots/issues/258)) ([7c461ed](https://github.com/OpenHomeFoundation/bots/commit/7c461eddac704426462135573afc6c3978843455))
+
 ## [0.15.0](https://github.com/OpenHomeFoundation/bots/compare/v0.14.2...v0.15.0) (2026-12-23)
 
 
