@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { parseCodeOwners } from "../../../../../src/github/engine/model/codeowners.js";
 import { addedActions } from "../../../../../src/github/manifests/home-assistant-core/helpers/actions.js";
 import { ParsedPath } from "../../../../../src/github/manifests/home-assistant-core/helpers/parse-path.js";
 
@@ -22,7 +21,6 @@ function makeParsed(
       patch,
     },
     new Set(["sensor", "light"]),
-    parseCodeOwners(""),
   );
 }
 

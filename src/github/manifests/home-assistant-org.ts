@@ -32,6 +32,9 @@ export enum HomeAssistantRepository {
   SUPERVISOR = "home-assistant/supervisor",
 }
 
+/** The core team as CODEOWNERS names it. */
+export const CORE_TEAM = "@home-assistant/core";
+
 const {
   ANDROID,
   BRANDS,

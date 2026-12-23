@@ -93,7 +93,7 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome> {
     rowState = { kind: "none" };
   } else {
     const files = await ctx.target.files();
-    const parsed = await parseFiles(ctx, files);
+    const parsed = await parseFiles(files);
     const addsIntegration = addsNewIntegration(parsed);
     const newIntegrationPicked = boxes.newIntegration.ticked;
     if (newIntegrationPicked && !addsIntegration) {
