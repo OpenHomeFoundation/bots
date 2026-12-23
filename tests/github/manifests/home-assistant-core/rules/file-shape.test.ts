@@ -1,20 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { EventType } from "../../../../../src/github/engine/event.js";
 import { fileShape } from "../../../../../src/github/manifests/home-assistant-core/rules/file-shape.js";
-import {
-  createFakeGitHub,
-  createMockContext,
-  mockPRFiles,
-  runRule,
-} from "../../../helpers/mock-context.js";
+import { createMockContext, mockPRFiles, runRule } from "../../../helpers/mock-context.js";
 
-function makeFile(filename: string, overrides: { status?: string; additions?: number } = {}) {
+function makeFile(
+  filename: string,
+  overrides: { status?: string; additions?: number; deletions?: number } = {},
+) {
+  const additions = overrides.additions ?? 10;
+  const deletions = overrides.deletions ?? 0;
   return {
     filename,
     status: overrides.status ?? "modified",
-    additions: overrides.additions ?? 10,
-    deletions: 0,
-    changes: overrides.additions ?? 10,
+    additions,
+    deletions,
+    changes: additions + deletions,
     sha: "abc",
     blob_url: "",
     raw_url: "",
@@ -52,28 +52,6 @@ describe("file-shape", () => {
 
       const result = await runRule(fileShape, context);
       expect(result?.labels ?? []).not.toContain("has-tests");
-    });
-  });
-
-  describe("core label", () => {
-    it("adds core label for core component files", async () => {
-      const github = createFakeGitHub();
-      github.repos.getContent.mockResolvedValue({
-        data: { content: btoa("/homeassistant/components/mqtt/ @home-assistant/core\n") },
-      });
-      const context = createMockContext({ eventType: EventType.PULL_REQUEST_OPENED, github });
-      mockPRFiles(context, [makeFile("homeassistant/components/mqtt/__init__.py")]);
-
-      const result = await runRule(fileShape, context);
-      expect(result?.labels).toContain("core");
-    });
-
-    it("adds core label for helper files", async () => {
-      const context = createMockContext({ eventType: EventType.PULL_REQUEST_OPENED });
-      mockPRFiles(context, [makeFile("homeassistant/helpers/entity.py")]);
-
-      const result = await runRule(fileShape, context);
-      expect(result?.labels).toContain("core");
     });
   });
 
@@ -201,11 +179,31 @@ describe("file-shape", () => {
       expect(result?.labels ?? []).not.toContain("small-pr");
     });
 
+    it("does not add small-pr when deletions are above threshold", async () => {
+      const context = createMockContext({ eventType: EventType.PULL_REQUEST_OPENED });
+      mockPRFiles(context, [
+        makeFile("homeassistant/components/hue/__init__.py", { additions: 5, deletions: 50 }),
+      ]);
+
+      const result = await runRule(fileShape, context);
+      expect(result?.labels ?? []).not.toContain("small-pr");
+    });
+
+    it("adds small-pr when additions and deletions are each below threshold", async () => {
+      const context = createMockContext({ eventType: EventType.PULL_REQUEST_OPENED });
+      mockPRFiles(context, [
+        makeFile("homeassistant/components/hue/__init__.py", { additions: 20, deletions: 20 }),
+      ]);
+
+      const result = await runRule(fileShape, context);
+      expect(result?.labels).toContain("small-pr");
+    });
+
     it("excludes test files from small-pr threshold count", async () => {
       const context = createMockContext({ eventType: EventType.PULL_REQUEST_OPENED });
       mockPRFiles(context, [
         makeFile("homeassistant/components/hue/__init__.py", { additions: 5 }),
-        makeFile("tests/components/hue/test_init.py", { additions: 200 }),
+        makeFile("tests/components/hue/test_init.py", { additions: 200, deletions: 200 }),
       ]);
 
       const result = await runRule(fileShape, context);

@@ -8,7 +8,7 @@ import type { CommandContext } from "./model/command-context.js";
 import { type RuleContext, ruleContextFromPullRequest } from "./model/rule-context.js";
 import { draftPRIfNotDraft } from "./pr-state.js";
 import type { BlockArgsMap, BlockId } from "./status/blocks.js";
-import { hasFailingSections } from "./status/build.js";
+import { hasFailingSections, needsAttention } from "./status/build.js";
 import { emptyRuleState, parseState } from "./status/render.js";
 import type { SectionOverride, StatusSection } from "./status/types.js";
 import {
@@ -33,9 +33,14 @@ const BOT_AUTHORS = new Set([
 
 /** The repo's rules that can run on this item. */
 async function itemRules(context: RuleContext): Promise<Rule[]> {
-  const { rules } = context.repoConfig;
-  if (!BOT_AUTHORS.has(await context.target.authorLogin())) return rules;
-  return rules.filter((rule) => rule.allowBots !== false);
+  let { rules } = context.repoConfig;
+  if (BOT_AUTHORS.has(await context.target.authorLogin())) {
+    rules = rules.filter((rule) => rule.allowBots !== false);
+  }
+  if (await context.isMemberReleasePR()) {
+    rules = rules.filter((rule) => rule.allowReleasePRs === true);
+  }
+  return rules;
 }
 
 export async function matchRules(context: RuleContext): Promise<Rule[]> {
@@ -402,8 +407,10 @@ export async function dispatch(context: RuleContext): Promise<DispatchResult> {
     return { statuses: [], effects: [] };
   }
   const knownSectionIds = await collectKnownStatusSectionIds(context);
-  const dashboardEnabled = context.repoConfig.dashboard ?? false;
-  const greeting = dashboardEnabled && context.eventType === EventType.PULL_REQUEST_OPENED;
+  const dashboardEnabled = Boolean(context.repoConfig.dashboard);
+  const quietDashboard = context.repoConfig.dashboard === "quiet";
+  const greeting =
+    dashboardEnabled && !quietDashboard && context.eventType === EventType.PULL_REQUEST_OPENED;
 
   // The dispatch's single status-comment read. Greeting dispatches create the
   // placeholder up front so it is the PR's earliest comment; a fresh
@@ -415,10 +422,13 @@ export async function dispatch(context: RuleContext): Promise<DispatchResult> {
   // First contact with a PR that predates the deploy or whose `opened` was
   // missed: a dashboard built from this event's rules alone would count every
   // other check as passing, so baseline it with a full evaluation first.
+  // Quiet repos also baseline on non-open events when no comment exists, so a
+  // partial-event dispatch can never publish a green status over a failing rule.
   if (
     dashboardEnabled &&
     !comment &&
     context.eventType !== EventType.ON_DEMAND &&
+    !(quietDashboard && context.eventType === EventType.PULL_REQUEST_OPENED) &&
     context.target.kind === "pull_request" &&
     (await context.target.state()) === "open"
   ) {
@@ -449,22 +459,36 @@ export async function dispatch(context: RuleContext): Promise<DispatchResult> {
   // this dispatch applies below. Clears or waiver changes alone never create
   // a status comment; there'd be nothing to act on.
   const showsAnything =
-    output.statuses.size > 0 || [...output.blocks.values()].some((args) => args !== null);
+    (quietDashboard
+      ? [...output.statuses.values()].some(needsAttention)
+      : output.statuses.size > 0) || [...output.blocks.values()].some((args) => args !== null);
   if (dashboardEnabled && !comment && showsAnything) {
     comment = await locateStatusComment(context, { createIfMissing: true });
     if (comment && !comment.fresh) previous = parseState(comment.body);
   }
 
+  // Rows whose rule sits this item out (a PR retargeted onto a release branch,
+  // say) would otherwise hold the merge gate until some rule next reports.
+  const staleRows = previous?.sections.some((s) => !knownSectionIds.has(s.id)) ?? false;
+
   // Greeting dispatches sync unconditionally: the placeholder must become the
-  // greeting dashboard even when no rule emitted anything.
+  // greeting dashboard even when no rule emitted anything. Quiet repos also
+  // sync on open and ON_DEMAND so the aggregate commit status is reported even
+  // when silent.
+  const fullQuietRun =
+    quietDashboard &&
+    (context.eventType === EventType.PULL_REQUEST_OPENED ||
+      context.eventType === EventType.ON_DEMAND);
   const syncNeeded =
     dashboardEnabled &&
-    (greeting ||
+    (context.eventType === EventType.PULL_REQUEST_OPENED ||
+      fullQuietRun ||
       comment?.fresh ||
       output.statuses.size > 0 ||
       output.overrides.length > 0 ||
       output.blocks.size > 0 ||
-      output.dataChanged);
+      output.dataChanged ||
+      staleRows);
 
   // The dashboard write and the side effects are independent — run them
   // concurrently. Neither may sink the other: applyEffects logs per-op
@@ -491,10 +515,16 @@ export async function dispatch(context: RuleContext): Promise<DispatchResult> {
   ]);
 
   // The merge gate: one aggregate `ha-bot` commit status on the PR head,
-  // deep-linking to the dashboard comment.
-  if (dashboard?.commentUrl && context.target.kind === "pull_request") {
+  // deep-linking to the dashboard comment when one exists. Quiet repos only
+  // write a commentless status from a full evaluation (OPENED or ON_DEMAND)
+  // so a partial-event dispatch can never publish a green status.
+  if (
+    dashboard &&
+    context.target.kind === "pull_request" &&
+    (dashboard.commentUrl !== null || fullQuietRun)
+  ) {
     try {
-      await updateCommitStatus(context, dashboard.aggregate, dashboard.commentUrl);
+      await updateCommitStatus(context, dashboard.aggregate, dashboard.commentUrl ?? undefined);
     } catch (err) {
       log.warn("commit status update failed", { error: String(err) });
     }
@@ -664,7 +694,7 @@ export async function dispatchCommand(
 
   if (anyOutputs) {
     const knownSectionIds = await collectKnownStatusSectionIds(context);
-    const dashboardEnabled = context.repoConfig.dashboard ?? false;
+    const dashboardEnabled = Boolean(context.repoConfig.dashboard);
 
     if (!dashboardEnabled && collected.statuses.size > 0) {
       log.warn("dispatchCommand: dropping status rows — repo has no dashboard", {

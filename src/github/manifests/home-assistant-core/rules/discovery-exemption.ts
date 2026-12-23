@@ -9,7 +9,6 @@ import {
   fetchResultingIntegrationManifest,
   manifestDependencies,
 } from "../helpers/integration-manifest.js";
-import { isReleasePR } from "../helpers/release-pr.js";
 
 const DISCOVERY_RULES_URL =
   "https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/discovery";
@@ -178,9 +177,6 @@ const SEVERITY: Record<SectionStatus, number> = { skip: 0, pass: 1, pending: 2, 
 
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | undefined> {
   if (ctx.target.kind !== "pull_request") return;
-  if (await isReleasePR(ctx.target)) {
-    return { status: "skip", message: "Not checked on release PRs." };
-  }
 
   const files = await ctx.target.files();
   const touched = files

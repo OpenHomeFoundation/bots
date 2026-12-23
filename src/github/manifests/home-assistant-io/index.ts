@@ -11,14 +11,17 @@ import { updateBranch } from "../../commands/update-branch.js";
 import { integrationDomains } from "../../helpers/integration-domains.js";
 import { byCodeOwner } from "../../rules/by-code-owner.js";
 import { mentionCodeOwners } from "../../rules/code-owner-mention.js";
+import { ownerLabels } from "../../rules/owner-labels.js";
 import { setIntegration } from "../../rules/set-integration.js";
 import {
+  CORE_TEAM,
   HomeAssistantRepository,
   homeAssistantLinkRules,
   homeAssistantOrgRules,
 } from "../home-assistant-org.js";
 import type { RepoManifest } from "../types.js";
 import { domainsFromFiles } from "./integration-domains.js";
+import { IoLabel } from "./labels.js";
 import { branchLabels } from "./rules/branch-labels.js";
 import { docsTargetBranch } from "./rules/docs-target-branch.js";
 import { integrationType } from "./rules/integration-type.js";
@@ -28,7 +31,7 @@ import { setDocumentationSection } from "./rules/set-documentation-section.js";
 const integrationDocPath = (domain: string) => `source/_integrations/${domain}.markdown`;
 const domains = integrationDomains(domainsFromFiles);
 
-const MANAGEABLE_LABELS = ["needs-more-information"];
+const MANAGEABLE_LABELS = [IoLabel.NEEDS_MORE_INFORMATION];
 
 export const homeAssistantIo: RepoManifest = {
   slug: HomeAssistantRepository.HOME_ASSISTANT_IO,
@@ -42,10 +45,12 @@ export const homeAssistantIo: RepoManifest = {
       domains,
       issueLabel: "feedback",
       assignPullRequests: false,
+      skipOwners: [CORE_TEAM],
     }),
     byCodeOwner({ pathPattern: integrationDocPath, domains }),
     qualityScale({ domains }),
     integrationType({ domains }),
+    ownerLabels({ [CORE_TEAM]: IoLabel.CORE }),
 
     // Branches
     branchLabels,

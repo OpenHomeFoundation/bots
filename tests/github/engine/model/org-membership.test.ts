@@ -1,9 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   createOrgReads,
   expandTeamRefs,
+  isOrgMember,
   readTeamMembers,
 } from "../../../../src/github/engine/model/org-membership.js";
+import { expectLoggedErrors } from "../../../helpers/log-guard.js";
 import { createFakeGitHub } from "../../helpers/mock-context.js";
 
 describe("expandTeamRefs", () => {
@@ -37,5 +39,49 @@ describe("expandTeamRefs", () => {
     await readTeamMembers(github.octokit, "home-assistant", "core-team", reads);
 
     expect(github.teams.listMembersInOrg).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("isOrgMember", () => {
+  // Every case drives a failed lookup, which warns.
+  beforeEach(expectLoggedErrors);
+
+  const ask = (github: ReturnType<typeof createFakeGitHub>, login: string) =>
+    isOrgMember(github.octokit, "home-assistant", login, createOrgReads());
+
+  it("answers what GitHub said last when the lookup fails", async () => {
+    const github = createFakeGitHub({ members: ["frenck"] });
+    expect(await ask(github, "frenck")).toBe(true);
+
+    github.orgs.checkMembershipForUser.mockRejectedValue({ status: 503 });
+
+    expect(await ask(github, "Frenck")).toBe(true);
+  });
+
+  it("is false when the lookup fails and GitHub never answered", async () => {
+    const github = createFakeGitHub({ members: ["frenck"] });
+    github.orgs.checkMembershipForUser.mockRejectedValue({ status: 503 });
+
+    expect(await ask(github, "frenck")).toBe(false);
+  });
+
+  it("forgets a member GitHub no longer confirms", async () => {
+    const github = createFakeGitHub({ members: ["frenck"] });
+    expect(await ask(github, "frenck")).toBe(true);
+
+    github.orgs.checkMembershipForUser.mockRejectedValueOnce({ status: 404 });
+    expect(await ask(github, "frenck")).toBe(false);
+
+    github.orgs.checkMembershipForUser.mockRejectedValue({ status: 503 });
+    expect(await ask(github, "frenck")).toBe(false);
+  });
+
+  it("asks again within a dispatch after a failed lookup", async () => {
+    const github = createFakeGitHub({ members: ["frenck"] });
+    const reads = createOrgReads();
+    github.orgs.checkMembershipForUser.mockRejectedValueOnce({ status: 503 });
+
+    expect(await isOrgMember(github.octokit, "home-assistant", "frenck", reads)).toBe(false);
+    expect(await isOrgMember(github.octokit, "home-assistant", "frenck", reads)).toBe(true);
   });
 });

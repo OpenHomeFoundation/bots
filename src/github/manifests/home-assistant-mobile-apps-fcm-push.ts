@@ -1,24 +1,20 @@
 import { ignore, unignore } from "../commands/ignore.js";
 import { update } from "../commands/update.js";
-import { blockingLabels } from "../rules/blocking-labels.js";
 import {
   HomeAssistantRepository,
   homeAssistantLinkRules,
   homeAssistantOrgRules,
+  homeAssistantSiblingRules,
 } from "./home-assistant-org.js";
 import type { RepoManifest } from "./types.js";
 
-export const homeAssistantFrontend: RepoManifest = {
-  slug: HomeAssistantRepository.FRONTEND,
+export const homeAssistantMobileAppsFcmPush: RepoManifest = {
+  slug: HomeAssistantRepository.MOBILE_APPS_FCM_PUSH,
   dashboard: true,
   rules: [
     // Related PRs
     ...homeAssistantLinkRules,
-
-    // Classification & process
-    blockingLabels({
-      "wait for backend": { message: "This PR is awaiting changes to the backend" },
-    }),
+    ...homeAssistantSiblingRules,
 
     // Org-wide
     ...homeAssistantOrgRules,

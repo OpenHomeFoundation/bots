@@ -53,5 +53,6 @@ export const readyForReview: Rule = {
   description:
     "When a PR draft-on-changes-requested drafted goes ready for review, re-requests " +
     "the reviewers who requested changes and dismisses stale bot reviews.",
+  allowReleasePRs: true,
   events: on([EventType.PULL_REQUEST_READY_FOR_REVIEW], evaluate),
 };

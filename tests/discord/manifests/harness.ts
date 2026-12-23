@@ -9,7 +9,7 @@ import { discordRegistry } from "../../../src/discord/manifests/index.js";
 import { resetDataCaches, routeFetch } from "../helpers/remote.js";
 
 /**
- * A fixture is a normalized DiscordEvent (see scripts/capture-discord.ts)
+ * A fixture is a normalized DiscordEvent (see script/capture-discord.ts)
  * named `<type>[.variant].json`. A `<name>.state.json` sidecar stubs the
  * world outside the event: remote JSON/YAML endpoints the data services
  * read, and the channel's pinned messages.

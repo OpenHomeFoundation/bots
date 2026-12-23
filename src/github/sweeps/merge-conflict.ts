@@ -1,11 +1,9 @@
-import { MERGE_CONFLICT_LABEL, mergeConflict } from "../rules/merge-conflict.js";
+import { SharedLabel } from "../labels.js";
+import { mergeConflict } from "../rules/merge-conflict.js";
 import type { StaleItem, Sweep, SweepContext } from "./types.js";
 
 /** How long GitHub gets to compute the states the first listing asked for. */
 const SETTLE_MS = 60 * 1000;
-
-/** Set by the stale bot (actions/stale) on a pull request it is about to close. */
-const STALE_LABEL = "stale";
 
 const LIST_QUERY = `query($owner: String!, $repo: String!, $cursor: String) {
   repository(owner: $owner, name: $repo) {
@@ -66,8 +64,8 @@ async function stale(context: SweepContext): Promise<StaleItem[]> {
       if (pr.locked) return false;
       const labels = pr.labels.nodes.map((label) => label?.name);
       // The bot's write would count as activity and cancel the pending close.
-      if (labels.includes(STALE_LABEL)) return false;
-      return (pr.mergeable === "CONFLICTING") !== labels.includes(MERGE_CONFLICT_LABEL);
+      if (labels.includes(SharedLabel.STALE)) return false;
+      return (pr.mergeable === "CONFLICTING") !== labels.includes(SharedLabel.MERGE_CONFLICT);
     })
     .map((pr) => ({ kind: "pull_request", number: pr.number }));
 }

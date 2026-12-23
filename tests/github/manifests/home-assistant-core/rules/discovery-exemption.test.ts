@@ -46,7 +46,6 @@ interface Scenario {
   head?: Record<string, unknown>;
   manifest?: Record<string, unknown>;
   extraFiles?: ReturnType<typeof file>[];
-  prOverrides?: Record<string, unknown>;
 }
 
 async function run(scenario: Scenario) {
@@ -81,7 +80,6 @@ async function run(scenario: Scenario) {
         head: { sha: HEAD_SHA },
         base: { ref: BASE_REF },
         labels: [],
-        ...scenario.prOverrides,
       },
     },
   });
@@ -269,14 +267,5 @@ describe("discovery-exemption", () => {
     expect(section?.status).toBe("warn");
     expect(section?.message).toContain("`discovery`");
     expect(section?.message).not.toContain("`discovery-update-info`");
-  });
-
-  it("skips release PRs", async () => {
-    const section = await run({
-      head: { discovery: { status: "exempt", comment: "No discovery." } },
-      manifest: LOCAL_DEVICE,
-      prOverrides: { head: { sha: HEAD_SHA, ref: "rc" }, base: { ref: "master" } },
-    });
-    expect(section?.status).toBe("skip");
   });
 });

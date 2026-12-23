@@ -3,6 +3,10 @@ statuses:
     title: Discovery exemption
     status: skip
     message: No quality_scale.yaml changed.
+  - id: no-new-integrations
+    title: No new integrations
+    status: skip
+    message: No new integrations added.
   - id: new-integration-validation
     title: New integration validation
     status: skip
@@ -35,6 +39,10 @@ statuses:
     title: Code owner approval
     status: pending
     message: Waiting for Philips Hue code owner approval.
+  - id: pr-template
+    title: PR description
+    status: pass
+    message: The PR description follows the template.
   - id: type-of-change
     title: Type of change
     status: pass

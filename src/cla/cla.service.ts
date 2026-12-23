@@ -58,7 +58,7 @@ export class ClaService {
         {
           message:
             `No pending request found for ${login}. Are you signing the CLA with the same ` +
-            `GitHub user that created the commits in the Pull Request?`,
+            `GitHub user that opened the Pull Request or created its commits?`,
         },
         400,
       );

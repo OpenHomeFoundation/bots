@@ -5,7 +5,8 @@
  * scheduled `io-sections` workflow opens an issue for any that is neither.
  */
 export const SECTIONS: Record<string, string[]> = {
-  "section: apps": ["apps", "docs/apps-and-integrations"],
+  "section: ai": ["docs/ai"],
+  "section: apps": ["docs/apps-and-integrations"],
   "section: authentication": ["docs/authentication", "docs/locked_out"],
   "section: automation": [
     "actions",
@@ -15,15 +16,14 @@ export const SECTIONS: Record<string, string[]> = {
     "docs/blueprint",
     "docs/scene",
     "docs/script",
-    "docs/scripts",
     "triggers",
   ],
   "section: blog": ["blog"],
-  "section: cloud": ["cloud"],
   "section: common-tasks": ["common-tasks"],
   "section: community": ["community"],
-  "section: companion": ["android", "ios"],
+  "section: companion": ["android", "get-mobile-app", "ios"],
   "section: configuration": ["docs/configuration"],
+  "section: connectivity": ["connectivity"],
   "section: dashboards": ["dashboards", "docs/frontend"],
   "section: developers": ["developers"],
   "section: energy": ["docs/energy"],
@@ -35,14 +35,15 @@ export const SECTIONS: Record<string, string[]> = {
     "connect",
     "connectzbt1",
     "green",
-    "hardware",
     "home-energy-management",
+    "products",
     "voice-pe",
     "yellow",
   ],
   "section: help": ["help"],
   "section: installation": ["installation"],
   "section: legal": ["code_of_conduct", "privacy", "security", "tos"],
+  "section: link": ["link"],
   "section: more-info": ["more-info"],
   "section: organizing": ["docs/organizing"],
   "section: quality-scale": ["docs/quality_scale"],
@@ -68,6 +69,7 @@ export const UNLABELED = new Set([
   "socials",
   "state-of-the-open-home",
   "tag",
+  "what-the-heck",
 ]);
 
 const LABELS = new Map(
