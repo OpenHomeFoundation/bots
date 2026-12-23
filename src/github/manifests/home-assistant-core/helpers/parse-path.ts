@@ -1,16 +1,6 @@
 import { log } from "../../../../log.js";
-import type { EventType } from "../../../engine/event.js";
-import {
-  type CodeOwners,
-  matchCodeOwners,
-  parseCodeOwners,
-} from "../../../engine/model/codeowners.js";
 import { getEntityPlatforms } from "../../../engine/model/component-registry.js";
 import type { ListPullRequestFiles } from "../../../engine/model/pull-request.js";
-import type { RuleContext } from "../../../engine/model/rule-context.js";
-
-/** An integration is "core" iff the core team is one of its code owners. */
-const CORE_CODEOWNER = "@home-assistant/core";
 
 const FILE_TYPES = [
   "core",
@@ -53,14 +43,9 @@ export class ParsedPath {
   type: FileType = null;
   component: string | null = null;
   platform: string | null = null;
-  core = false;
 
-  // The defaults are for callers that only read `component`, which comes from the path alone.
-  constructor(
-    file: ListPullRequestFiles[0],
-    entityPlatforms: Set<string> = new Set(),
-    codeownersEntries: CodeOwners = parseCodeOwners(""),
-  ) {
+  // The default is for callers that only read `component`, which comes from the path alone.
+  constructor(file: ListPullRequestFiles[0], entityPlatforms: Set<string> = new Set()) {
     this.file = file;
     const parts = file.filename.split("/");
     const rootFolder = parts.length > 1 ? parts.shift() : undefined;
@@ -80,7 +65,6 @@ export class ParsedPath {
     if (!subfolder) return;
 
     if (!["components", "fixtures", "generated"].includes(subfolder)) {
-      this.core = true;
       // `subfolder` is a file sitting directly in the root folder.
       if (parts.length === 0) {
         this.type = "core";
@@ -119,11 +103,6 @@ export class ParsedPath {
     } else {
       this.type = "component";
     }
-
-    // An integration is core iff @home-assistant/core owns it in CODEOWNERS.
-    this.core =
-      matchCodeOwners(this.file.filename, codeownersEntries)?.owners.includes(CORE_CODEOWNER) ??
-      false;
   }
 
   get additions() {
@@ -149,14 +128,9 @@ export class ParsedPath {
 
 /**
  * Parse a PR's changed files into ParsedPath[], resolving the entity-platform
- * set (fetched from core, cached) and the repo's CODEOWNERS from the rule
- * context. `.core` is derived per file from CODEOWNERS; no CODEOWNERS (null)
- * means integrations classify as non-core.
+ * set (fetched from core, cached).
  */
-export async function parseFiles(
-  ctx: RuleContext<EventType>,
-  files: ListPullRequestFiles,
-): Promise<ParsedPath[]> {
-  const [entityPlatforms, codeowners] = await Promise.all([getEntityPlatforms(), ctx.codeowners()]);
-  return files.map((file) => new ParsedPath(file, entityPlatforms, codeowners ?? undefined));
+export async function parseFiles(files: ListPullRequestFiles): Promise<ParsedPath[]> {
+  const entityPlatforms = await getEntityPlatforms();
+  return files.map((file) => new ParsedPath(file, entityPlatforms));
 }

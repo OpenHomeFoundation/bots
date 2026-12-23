@@ -27,7 +27,7 @@ type HandledEvent =
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | undefined> {
   if ("label" in ctx.event && ctx.event.label !== CURATED_LABEL) return;
 
-  const parsed = await parseFiles(ctx, await ctx.target.files());
+  const parsed = await parseFiles(await ctx.target.files());
   const domains = [...newIntegrationDomains(parsed)].sort().map((d) => `\`${d}\``);
   if (domains.length === 0) return { status: "skip", message: "No new integrations added." };
 

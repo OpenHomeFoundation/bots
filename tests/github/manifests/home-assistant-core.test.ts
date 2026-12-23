@@ -116,7 +116,10 @@ const scenarios: Record<string, Scenario> = {
       title: "Bump aiohttp to 3.99.0",
       body: prBody({ checked: ["dependency"], text: "Bump aiohttp to 3.99.0." }),
     }),
-    state: { files: [{ filename: "requirements_all.txt", additions: 2 }] },
+    state: {
+      files: [{ filename: "requirements_all.txt", additions: 2 }],
+      codeowners: HUE_CODEOWNERS,
+    },
   },
 
   "pull_request.opened.new-integration-no-docs": {

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { parseCodeOwners } from "../../../../../src/github/engine/model/codeowners.js";
 import { ParsedPath } from "../../../../../src/github/manifests/home-assistant-core/helpers/parse-path.js";
 
 const ENTITY_PLATFORMS = new Set([
@@ -10,10 +9,6 @@ const ENTITY_PLATFORMS = new Set([
   "climate",
   "cover",
 ]);
-// mqtt is core-team owned; custom_thing/hue are not.
-const CODEOWNERS_ENTRIES = parseCodeOwners(
-  "/homeassistant/components/mqtt/ @home-assistant/core\n",
-);
 
 function makeParsed(
   filename: string,
@@ -36,7 +31,6 @@ function makeParsed(
       patch: "",
     },
     ENTITY_PLATFORMS,
-    CODEOWNERS_ENTRIES,
   );
 }
 
@@ -95,13 +89,11 @@ describe("ParsedPath", () => {
     it("detects core helper files", () => {
       const p = makeParsed("homeassistant/helpers/entity.py");
       expect(p.type).toBe("helpers");
-      expect(p.core).toBe(true);
     });
 
     it("detects core .py files at subfolder level", () => {
       const p = makeParsed("homeassistant/core.py");
       expect(p.type).toBe("core");
-      expect(p.core).toBe(true);
     });
 
     it.each([
@@ -115,7 +107,6 @@ describe("ParsedPath", () => {
     ])("classifies %s as %s", (filename, type) => {
       const p = makeParsed(filename);
       expect(p.type).toBe(type);
-      expect(p.core).toBe(true);
     });
   });
 
@@ -140,7 +131,6 @@ describe("ParsedPath", () => {
       const p = makeParsed(filename);
       expect(p.type).toBe("tooling");
       expect(p.component).toBeNull();
-      expect(p.core).toBe(false);
     });
 
     it.each([
@@ -167,25 +157,12 @@ describe("ParsedPath", () => {
       const p = makeParsed("README.md");
       expect(p.type).toBeNull();
       expect(p.component).toBeNull();
-      expect(p.core).toBe(false);
     });
 
     it("returns null type for shallow homeassistant paths", () => {
       const p = makeParsed("homeassistant/components/setup.py");
       // Only 2 parts after splitting, needs at least 2 for component detection
       expect(p.component).toBeNull();
-    });
-  });
-
-  describe("core component detection", () => {
-    it("marks core components (mqtt)", () => {
-      const p = makeParsed("homeassistant/components/mqtt/__init__.py");
-      expect(p.core).toBe(true);
-    });
-
-    it("does not mark non-core components", () => {
-      const p = makeParsed("homeassistant/components/custom_thing/__init__.py");
-      expect(p.core).toBe(false);
     });
   });
 

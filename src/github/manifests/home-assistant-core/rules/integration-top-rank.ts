@@ -2,10 +2,12 @@ import { z } from "zod";
 import { log } from "../../../../log.js";
 import { fetchWithTimeout } from "../../../../util/fetch.js";
 import { EventType } from "../../../engine/event.js";
+import { matchCodeOwners } from "../../../engine/model/codeowners.js";
 import type { RuleContext } from "../../../engine/model/rule-context.js";
 import { on } from "../../../engine/rule.js";
 import type { Rule, RuleOutput } from "../../../engine/types.js";
 import { MAX_INTEGRATION_LABELS } from "../../../helpers/integration-domains.js";
+import { CORE_TEAM } from "../../home-assistant-org.js";
 import { domainsFromFiles } from "../helpers/integration-domains.js";
 import { addsNewIntegration } from "../helpers/new-integration.js";
 import { type ParsedPath, parseFiles } from "../helpers/parse-path.js";
@@ -67,8 +69,14 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<RuleOutput | un
   // Skip Top N for PRs that touch core or add a brand-new integration —
   // analytics rank is meaningless in both cases.
   const files = await ctx.target.files();
-  const parsed = await parseFiles(ctx, files);
-  if (parsed.some((f) => f.core) || addsNewIntegration(parsed)) {
+  const codeowners = await ctx.codeowners();
+  const parsed = await parseFiles(files);
+  if (
+    files.some(
+      (f) => codeowners && matchCodeOwners(f.filename, codeowners)?.owners.includes(CORE_TEAM),
+    ) ||
+    addsNewIntegration(parsed)
+  ) {
     return undefined;
   }
 
