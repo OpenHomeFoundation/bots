@@ -89,7 +89,6 @@ export interface FakeEndpoints {
     getLabel: Endpoint;
     addAssignees: Endpoint;
     removeAssignees: Endpoint;
-    checkUserCanBeAssignedToIssue: Endpoint;
     update: Endpoint;
   };
   pulls: {
@@ -272,12 +271,6 @@ const ROUTES: Route[] = [
   },
   {
     method: "GET",
-    regex: /^\/repos\/([^/]+)\/([^/]+)\/issues\/(\d+)\/assignees\/([^/]+)$/,
-    keys: ["owner", "repo", "issue_number", "assignee"],
-    endpoint: (g) => g.issues.checkUserCanBeAssignedToIssue,
-  },
-  {
-    method: "GET",
     regex: /^\/repos\/([^/]+)\/([^/]+)\/labels\/([^/]+)$/,
     keys: ["owner", "repo", "name"],
     endpoint: (g) => g.issues.getLabel,
@@ -374,13 +367,12 @@ export function createFakeGitHub(world: FakeWorld = {}): FakeGitHub {
       removeLabel: endpointFn(async () => ({ data: [] })),
       get: endpointFn(async () => ({ data: world.issue ?? {} })),
       getLabel: endpointFn(async () => ({ data: {} })),
-      addAssignees: endpointFn(async () => ({ data: {} })),
-      removeAssignees: endpointFn(async () => ({ data: {} })),
-      checkUserCanBeAssignedToIssue: endpointFn(async (params) => {
-        const p = params as { assignee: string };
-        if ((world.unassignable ?? []).includes(p.assignee)) throw { status: 404 };
-        return { status: 204 };
+      addAssignees: endpointFn(async (params) => {
+        const { assignees } = params as { assignees: string[] };
+        if (assignees.some((a) => world.unassignable?.includes(a))) throw { status: 403 };
+        return { data: { assignees: assignees.map((login) => ({ login })) } };
       }),
+      removeAssignees: endpointFn(async () => ({ data: {} })),
       update: endpointFn(async () => ({ data: {} })),
     },
     pulls: {

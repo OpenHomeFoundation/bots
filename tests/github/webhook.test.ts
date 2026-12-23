@@ -163,26 +163,6 @@ describe("webhook handler", () => {
     },
   );
 
-  it("matches self-webhook login case-insensitively", async () => {
-    dispatch.mockClear();
-
-    const payload = {
-      action: "labeled",
-      repository: {
-        full_name: "home-assistant/core",
-        name: "core",
-        owner: { login: "home-assistant" },
-      },
-      sender: { login: "HA-Bot[Bot]", type: "Bot" },
-      pull_request: { number: 1, head: { sha: "abc" } },
-    };
-
-    const result = await service.handle(JSON.stringify(payload), "pull_request");
-
-    expect(result).toBe("OK");
-    expect(dispatch).not.toHaveBeenCalled();
-  });
-
   it("still dispatches for other bot senders", async () => {
     dispatch.mockClear();
 

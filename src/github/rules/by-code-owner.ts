@@ -34,9 +34,8 @@ export function byCodeOwner(config: {
 
     const match = matchCodeOwners(config.pathPattern(domain), codeowners);
     if (!match) return false;
-    const owners = match.owners.map((o) => o.substring(1).toLowerCase());
-    const authorLogin = (await ctx.target.authorLogin()).toLowerCase();
-    return (await ctx.expandTeams(owners)).includes(authorLogin);
+    const owners = await ctx.expandTeams(match.owners);
+    return owners.includes(await ctx.target.authorLogin());
   }
 
   async function handle(ctx: RuleContext<HandledEvent>): Promise<RuleOutput | undefined> {

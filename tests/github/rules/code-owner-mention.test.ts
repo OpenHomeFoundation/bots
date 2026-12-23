@@ -80,6 +80,34 @@ describe("mention-code-owners", () => {
     expect(result?.comment).toContain("code owner");
   });
 
+  it("assigns and mentions owners as CODEOWNERS spells them", async () => {
+    const github = createFakeGitHub();
+    github.repos.getContent.mockResolvedValue({
+      data: {
+        content: btoa("homeassistant/components/zha/* @TheJulianJES @Reporter @Adminiuga @puddly"),
+      },
+    });
+    github.issues.listComments.mockResolvedValue({ data: [] });
+
+    const context = createMockIssueContext({
+      eventType: EventType.ISSUES_LABELED,
+      github,
+      payload: {
+        label: { name: "integration: zha" },
+        issue: {
+          user: { login: "Reporter" },
+          assignees: [{ login: "Adminiuga" }],
+          body: "",
+          labels: [{ name: "integration: zha" }],
+        },
+      },
+    });
+
+    const result = await runRule(rule, context);
+    expect(result?.assignees).toEqual(["TheJulianJES", "puddly"]);
+    expect(result?.comment).toContain("Hey there @TheJulianJES, @puddly,");
+  });
+
   it("posts one comment listing every integration's owners", async () => {
     const github = createFakeGitHub();
     const codeowners = [
@@ -231,7 +259,7 @@ describe("mention-code-owners", () => {
     }
 
     it("edits the mention comment when an integration is added", async () => {
-      const github = createFakeGitHub();
+      const github = createFakeGitHub({ members: ["balloob", "frenck", "djelibeybi"] });
       github.repos.getContent.mockResolvedValue({ data: { content: btoa(codeowners) } });
       github.teams.listMembersInOrg.mockResolvedValue({ data: [] });
 
@@ -274,7 +302,7 @@ describe("mention-code-owners", () => {
     });
 
     it("leaves the comment alone when the integrations are unchanged", async () => {
-      const github = createFakeGitHub();
+      const github = createFakeGitHub({ members: ["balloob", "frenck"] });
       github.repos.getContent.mockResolvedValue({ data: { content: btoa(codeowners) } });
       github.teams.listMembersInOrg.mockResolvedValue({ data: [] });
 
@@ -283,7 +311,8 @@ describe("mention-code-owners", () => {
 
       expect(github.issues.createComment).toHaveBeenCalledTimes(1);
       expect(github.issues.updateComment).not.toHaveBeenCalled();
-      expect(github.issues.addAssignees).toHaveBeenCalledTimes(1);
+      // Both from the first dispatch, one per owner.
+      expect(github.issues.addAssignees).toHaveBeenCalledTimes(2);
     });
 
     it("follows a swapped integration label", async () => {
@@ -305,7 +334,7 @@ describe("mention-code-owners", () => {
     const github = createFakeGitHub();
     const codeowners = [
       "homeassistant/components/hue/* @home-assistant/core @balloob",
-      "homeassistant/components/lifx/* @Home-Assistant/Core",
+      "homeassistant/components/lifx/* @home-assistant/core",
     ].join("\n");
     github.repos.getContent.mockResolvedValue({ data: { content: btoa(codeowners) } });
     github.issues.listComments.mockResolvedValue({ data: [] });
@@ -488,7 +517,7 @@ describe("mention-code-owners", () => {
 
   describe("PR creation", () => {
     it("pings owners on pull_request.opened from the PR's own files", async () => {
-      const github = createFakeGitHub();
+      const github = createFakeGitHub({ members: ["balloob", "frenck"] });
       const codeowners = `homeassistant/components/hue/* @balloob @frenck`;
       github.repos.getContent.mockResolvedValue({ data: { content: btoa(codeowners) } });
       github.issues.listComments.mockResolvedValue({ data: [] });
@@ -524,9 +553,11 @@ describe("mention-code-owners", () => {
       expect(github.issues.addLabels).toHaveBeenCalledWith(
         expect.objectContaining({ labels: ["integration: hue"] }),
       );
-      expect(github.issues.addAssignees).toHaveBeenCalledWith(
-        expect.objectContaining({ assignees: expect.arrayContaining(["balloob", "frenck"]) }),
-      );
+      for (const login of ["balloob", "frenck"]) {
+        expect(github.issues.addAssignees).toHaveBeenCalledWith(
+          expect.objectContaining({ assignees: [login] }),
+        );
+      }
       expect(github.issues.createComment).toHaveBeenCalledWith(
         expect.objectContaining({ body: expect.stringContaining("@balloob") }),
       );

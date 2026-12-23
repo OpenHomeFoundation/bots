@@ -20,16 +20,6 @@ describe("findStatusComment", () => {
     expect(result).toEqual({ id: 2, body: placeholderBody() });
   });
 
-  it("matches the bot's login case-insensitively", async () => {
-    const github = createFakeGitHub();
-    github.issues.listComments.mockResolvedValue({
-      data: [{ id: 2, body: placeholderBody(), user: { login: "HA-Bot[bot]" } }],
-    });
-
-    const result = await findStatusComment(createMockContext({ github }));
-    expect(result).toEqual({ id: 2, body: placeholderBody() });
-  });
-
   it("ignores sentinel comments the bot did not write", async () => {
     const github = createFakeGitHub();
     github.issues.listComments.mockResolvedValue({

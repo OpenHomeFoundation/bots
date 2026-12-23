@@ -329,7 +329,7 @@ describe("dispatch", () => {
   });
 
   it("adds assignees from rule effects", async () => {
-    const github = createFakeGitHub();
+    const github = createFakeGitHub({ members: ["balloob", "frenck"] });
     const assignRule: Rule = {
       name: "assigner",
       description: "",
@@ -351,9 +351,11 @@ describe("dispatch", () => {
 
     await dispatch(context);
 
-    expect(github.issues.addAssignees).toHaveBeenCalledWith(
-      expect.objectContaining({ assignees: ["balloob", "frenck"] }),
-    );
+    for (const login of ["balloob", "frenck"]) {
+      expect(github.issues.addAssignees).toHaveBeenCalledWith(
+        expect.objectContaining({ assignees: [login] }),
+      );
+    }
   });
 
   it("continues processing when a rule throws", async () => {

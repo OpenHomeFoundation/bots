@@ -8,6 +8,7 @@ import type {
   RuleOutput,
   StatusSectionClaim,
 } from "../../../src/github/engine/types.js";
+import { log } from "../../../src/log.js";
 import {
   BOT_LOGIN,
   createFakeGitHub,
@@ -99,54 +100,81 @@ describe("effect → GitHub API mapping", () => {
     expect(github.issues.removeLabel).toHaveBeenCalledTimes(1);
   });
 
-  it("addAssignees → issues.addAssignees", async () => {
-    const github = await apply({
-      effects: [{ type: "addAssignees", assignees: ["balloob", "frenck"] }],
-    });
+  /** The logins of each issues.addAssignees call. */
+  const assignCalls = (github: FakeGitHub) =>
+    github.issues.addAssignees.mock.calls.map(
+      ([params]) => (params as { assignees: string[] }).assignees,
+    );
+
+  it("addAssignees → one issues.addAssignees per login", async () => {
+    const github = await apply(
+      { effects: [{ type: "addAssignees", assignees: ["balloob", "frenck"] }] },
+      { github: createFakeGitHub({ members: ["balloob", "frenck"] }) },
+    );
 
     expect(github.issues.addAssignees).toHaveBeenCalledWith({
       ...REPO,
       issue_number: 1,
-      assignees: ["balloob", "frenck"],
+      assignees: ["balloob"],
     });
+    expect(assignCalls(github)).toEqual([["balloob"], ["frenck"]]);
   });
 
-  it("addAssignees drops logins GitHub can't assign and sends the rest in one call", async () => {
-    const github = await apply(
-      { effects: [{ type: "addAssignees", assignees: ["balloob", "vendor", "frenck"] }] },
-      { github: createFakeGitHub({ unassignable: ["vendor"] }) },
+  it("addAssignees goes on after a failed login and logs who was left out", async () => {
+    const info = vi.spyOn(log, "info").mockImplementation(() => {});
+    const github = createFakeGitHub({
+      members: ["ghost", "unlucky", "refused", "frenck"],
+      unassignable: ["refused"],
+    });
+    github.issues.addAssignees
+      .mockResolvedValueOnce({ data: { assignees: [] } })
+      .mockRejectedValueOnce({ status: 500 });
+
+    await apply(
+      { effects: [{ type: "addAssignees", assignees: ["ghost", "unlucky", "refused", "frenck"] }] },
+      { github },
     );
 
-    expect(github.issues.addAssignees).toHaveBeenCalledTimes(1);
-    expect(github.issues.addAssignees).toHaveBeenCalledWith({
-      ...REPO,
-      issue_number: 1,
-      assignees: ["balloob", "frenck"],
+    expect(assignCalls(github)).toEqual([["ghost"], ["unlucky"], ["refused"], ["frenck"]]);
+    expect(info).toHaveBeenCalledWith("addAssignees: some logins were not assigned", {
+      requested: "ghost, unlucky, refused, frenck",
+      failed: "unlucky (500), refused (403)",
+      notInResponse: "ghost",
+      overCap: "",
     });
+    info.mockRestore();
   });
 
-  it("addAssignees makes no call when nobody can be assigned", async () => {
+  it("addAssignees skips teams and non-members without a call or a log line", async () => {
+    const info = vi.spyOn(log, "info").mockImplementation(() => {});
     const github = await apply(
-      { effects: [{ type: "addAssignees", assignees: ["vendor"] }] },
-      { github: createFakeGitHub({ unassignable: ["vendor"] }) },
+      {
+        effects: [
+          { type: "addAssignees", assignees: ["vendor", "home-assistant/cloud", "frenck"] },
+        ],
+      },
+      { github: createFakeGitHub({ members: ["frenck"] }) },
     );
 
-    expect(github.issues.addAssignees).not.toHaveBeenCalled();
+    expect(assignCalls(github)).toEqual([["frenck"]]);
+    expect(info).not.toHaveBeenCalledWith(
+      "addAssignees: some logins were not assigned",
+      expect.anything(),
+    );
+    info.mockRestore();
   });
 
   it("addAssignees fills the item up to GitHub's 10-assignee cap", async () => {
     const assigned = Array.from({ length: 8 }, (_, i) => ({ login: `owner${i}` }));
     const github = await apply(
       { effects: [{ type: "addAssignees", assignees: ["owner0", "a", "b", "c"] }] },
-      { payload: { pull_request: { assignees: assigned } } },
+      {
+        github: createFakeGitHub({ members: ["owner0", "a", "b", "c"] }),
+        payload: { pull_request: { assignees: assigned } },
+      },
     );
 
-    expect(github.issues.checkUserCanBeAssignedToIssue).toHaveBeenCalledTimes(3);
-    expect(github.issues.addAssignees).toHaveBeenCalledWith({
-      ...REPO,
-      issue_number: 1,
-      assignees: ["a", "b"],
-    });
+    expect(assignCalls(github)).toEqual([["a"], ["b"]]);
   });
 
   it("removeAssignees → issues.removeAssignees", async () => {

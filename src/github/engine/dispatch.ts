@@ -292,29 +292,44 @@ function poke(context: RuleContext, key: string, target: ItemRef): void {
 const MAX_ASSIGNEES = 10;
 
 /**
- * GitHub rejects the whole call if any login can't be assigned (outside
- * contributors, vendor accounts, teams) or the item would pass its cap, so
- * only the assignable ones go out.
+ * Assigns the org members among the logins: GitHub refuses teams and most
+ * outsiders, and most code owners are outsiders. It rejects a whole call over
+ * one login it can't assign, so each gets its own.
  */
 async function addAssignable(context: RuleContext, logins: string[]): Promise<void> {
-  const current = new Set((await context.target.assigneeLogins()).map((a) => a.toLowerCase()));
-  const candidates = logins.filter((login) => !current.has(login.toLowerCase()));
-  const assignable = await Promise.all(
-    candidates.map((assignee) =>
-      context.github.issues.checkUserCanBeAssignedToIssue(context.issueParams({ assignee })).then(
-        () => true,
-        (err) => {
-          if ((err as { status?: number }).status === 404) return false;
-          throw err;
-        },
-      ),
-    ),
-  );
-  const toAdd = candidates
-    .filter((_, i) => assignable[i])
-    .slice(0, Math.max(0, MAX_ASSIGNEES - current.size));
-  if (toAdd.length > 0) {
-    await context.github.issues.addAssignees(context.issueParams({ assignees: toAdd }));
+  const assigned = new Set(await context.target.assigneeLogins());
+  const failed: string[] = [];
+  const notInResponse: string[] = [];
+  const overCap: string[] = [];
+
+  const candidates = logins.filter((login) => !login.includes("/") && !assigned.has(login));
+  const isMember = await Promise.all(candidates.map((login) => context.hasMember(login)));
+  const members = candidates.filter((_, i) => isMember[i]);
+
+  for (const login of members) {
+    if (assigned.size >= MAX_ASSIGNEES) {
+      overCap.push(login);
+      continue;
+    }
+    try {
+      const { data } = await context.github.issues.addAssignees(
+        context.issueParams({ assignees: [login] }),
+      );
+      for (const a of data.assignees ?? []) assigned.add(a.login);
+      // GitHub can accept the call and still leave the login out, or spell it differently.
+      if (!assigned.has(login)) notInResponse.push(login);
+    } catch (err) {
+      failed.push(`${login} (${(err as { status?: number }).status ?? err})`);
+    }
+  }
+
+  if (failed.length + notInResponse.length + overCap.length > 0) {
+    log.info("addAssignees: some logins were not assigned", {
+      requested: members.join(", "),
+      failed: failed.join(", "),
+      notInResponse: notInResponse.join(", "),
+      overCap: overCap.join(", "),
+    });
   }
 }
 
@@ -592,14 +607,12 @@ async function commandRejection(
       return "sender is neither a code owner nor an org member";
     }
     case "author": {
-      const isAuthor =
-        context.sender.login.toLowerCase() === (await context.target.authorLogin()).toLowerCase();
+      const isAuthor = context.sender.login === (await context.target.authorLogin());
       if (isAuthor || (await context.senderIsMember())) return undefined;
       return "sender is neither the author nor an org member";
     }
     case "author_or_code_owner": {
-      const isAuthor =
-        context.sender.login.toLowerCase() === (await context.target.authorLogin()).toLowerCase();
+      const isAuthor = context.sender.login === (await context.target.authorLogin());
       if (isAuthor || (await context.senderIsMember()) || (await context.senderIsCodeOwner())) {
         return undefined;
       }

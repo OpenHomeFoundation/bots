@@ -144,7 +144,7 @@ export class CommandContext extends RuleContext<EventType.ISSUE_COMMENT_CREATED>
     const match = matchCodeOwners(integrationPath(domains[0]), codeowners);
     if (!match) return false;
     const owners = await this.expandTeams(match.owners);
-    return owners.includes(this.sender.login.toLowerCase());
+    return owners.includes(this.sender.login);
   }
 
   /**
