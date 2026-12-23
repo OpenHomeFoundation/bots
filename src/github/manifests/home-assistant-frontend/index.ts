@@ -1,6 +1,7 @@
 import { ignore, unignore } from "../../commands/ignore.js";
 import { update } from "../../commands/update.js";
 import { blockingLabels } from "../../rules/blocking-labels.js";
+import { mergeConflict } from "../../rules/merge-conflict.js";
 import {
   HomeAssistantRepository,
   homeAssistantLinkRules,
@@ -11,11 +12,14 @@ import { FrontendLabel } from "./labels.js";
 
 export const homeAssistantFrontend: RepoManifest = {
   slug: HomeAssistantRepository.FRONTEND,
-  dashboard: true,
+  dashboard: "quiet",
   releaseBranches: ["rc", "master"],
   rules: [
     // Related PRs
     ...homeAssistantLinkRules,
+
+    // Mergeability
+    mergeConflict,
 
     // Classification & process
     blockingLabels({

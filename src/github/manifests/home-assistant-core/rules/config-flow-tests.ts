@@ -14,7 +14,7 @@ type HandledEvent =
   | EventType.ON_DEMAND;
 
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | undefined> {
-  const parsed = await parseFiles(ctx, await ctx.target.files());
+  const parsed = await parseFiles(await ctx.target.files());
 
   const flows = new Set<string>();
   const tested = new Set<string>();

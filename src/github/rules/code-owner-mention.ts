@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import Mustache from "mustache";
 import { commandsForTarget, commandViews } from "../engine/command-render.js";
 import { EventType } from "../engine/event.js";
-import { matchCodeOwners, parseCodeOwners } from "../engine/model/codeowners.js";
+import { type CodeOwners, matchCodeOwners } from "../engine/model/codeowners.js";
 import type { RuleContext } from "../engine/model/rule-context.js";
 import { on } from "../engine/rule.js";
 import type { Effect, Rule, RuleOutput } from "../engine/types.js";
@@ -57,29 +57,24 @@ if (!MENTION_TEMPLATE.includes(MENTION_MARKER)) {
 interface OwnedIntegration {
   integrationName: string;
   codeownersLine: string;
-  /** Lowercased owner logins, the item's author excluded. */
+  /** Lowercased owner logins, the item's author and skipped owners excluded. */
   owners: string[];
 }
 
 function ownedIntegration(
   ctx: RuleContext<HandledEvent>,
   integrationName: string,
-  codeownersContent: string,
+  codeowners: CodeOwners,
   pathPattern: (name: string) => string,
-  authorLogin: string,
+  skip: Set<string>,
 ): OwnedIntegration | undefined {
-  if (!codeownersContent.includes(integrationName)) return;
-
-  const entries = parseCodeOwners(codeownersContent);
-  const match = matchCodeOwners(pathPattern(integrationName), entries);
+  const match = matchCodeOwners(pathPattern(integrationName), codeowners);
   if (!match) return;
 
   return {
     integrationName,
     codeownersLine: `https://github.com/${ctx.repo.fullName}/blob/HEAD/CODEOWNERS#L${match.line}`,
-    owners: match.owners
-      .map((o) => o.substring(1).toLowerCase())
-      .filter((usr) => usr !== authorLogin),
+    owners: match.owners.map((o) => o.substring(1).toLowerCase()).filter((usr) => !skip.has(usr)),
   };
 }
 
@@ -94,7 +89,11 @@ export function mentionCodeOwners(config: {
   issueLabel?: string;
   /** Off where GitHub already requests the owners' review from CODEOWNERS. */
   assignPullRequests?: boolean;
+  /** Owners as CODEOWNERS writes them (`@org/team`) that are neither mentioned nor assigned. */
+  skipOwners?: string[];
 }): Rule {
+  const skipOwners = (config.skipOwners ?? []).map((o) => o.substring(1).toLowerCase());
+
   async function handle(ctx: RuleContext<HandledEvent>): Promise<RuleOutput | undefined> {
     if (isNonIntegrationLabelEvent(ctx)) return;
 
@@ -107,8 +106,8 @@ export function mentionCodeOwners(config: {
 
     // The rule is only registered on repos that have a CODEOWNERS file, so a
     // missing one is a misconfiguration — surface it instead of no-opping.
-    const codeownersContent = await ctx.codeownersContent();
-    if (!codeownersContent) {
+    const codeowners = await ctx.codeowners();
+    if (!codeowners) {
       throw new Error(`No CODEOWNERS file in ${ctx.repo.fullName}`);
     }
 
@@ -116,11 +115,9 @@ export function mentionCodeOwners(config: {
     const existing = comments.find((c) => ctx.isOwnComment(c) && isMentionComment(c.body));
     const covered = coveredIntegrations(existing?.body) ?? new Set<string>();
 
-    const authorLogin = (await ctx.target.authorLogin()).toLowerCase();
+    const skip = new Set([(await ctx.target.authorLogin()).toLowerCase(), ...skipOwners]);
     const owned = integrationNames
-      .map((name) =>
-        ownedIntegration(ctx, name, codeownersContent, config.pathPattern, authorLogin),
-      )
+      .map((name) => ownedIntegration(ctx, name, codeowners, config.pathPattern, skip))
       .filter((o) => o !== undefined);
     if (
       existing &&

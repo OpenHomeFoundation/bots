@@ -35,7 +35,7 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | 
     currentLabels.has(CoreLabel.NEW_INTEGRATION) ||
     currentLabels.has(CoreLabel.NEW_PLATFORM) ||
     description.typeOfChange.checkboxes.newIntegration.ticked ||
-    addsNewIntegration(await parseFiles(ctx, await ctx.target.files()));
+    addsNewIntegration(await parseFiles(await ctx.target.files()));
   const hasDocsMissingLabel = currentLabels.has(CoreLabel.DOCS_MISSING);
   const docsApplies = hasNewIntegrationOrPlatform || hasDocsMissingLabel;
 

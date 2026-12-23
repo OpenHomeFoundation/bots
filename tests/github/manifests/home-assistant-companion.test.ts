@@ -17,6 +17,10 @@ describe("home-assistant/companion.home-assistant", () => {
     expect(names(config.commands)).toEqual(["update", "ignore", "unignore"]);
   });
 
+  it("surfaces merge conflicts", () => {
+    expect(names(config.rules)).toContain("merge-conflict");
+  });
+
   it.each([
     ["do not merge", "blocking-label-do-not-merge"],
     ["waiting for release", "blocking-label-waiting-for-release"],

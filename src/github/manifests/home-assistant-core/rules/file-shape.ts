@@ -38,10 +38,6 @@ function hasTests(parsed: ParsedPath[]): boolean {
   return parsed.some((f) => f.type === "test");
 }
 
-function touchesCore(parsed: ParsedPath[]): boolean {
-  return parsed.some((f) => f.core);
-}
-
 function addsPlatform(parsed: ParsedPath[]): boolean {
   // Platform files added as part of a brand-new integration are first-commit
   // scaffolding, not the addition of a platform to an existing integration —
@@ -69,7 +65,6 @@ function isMetadataOnly(parsed: ParsedPath[]): boolean {
 const RULES: { label: string; matches: (parsed: ParsedPath[]) => boolean }[] = [
   { label: CoreLabel.CONFIG_FLOW, matches: configFlow },
   { label: CoreLabel.HAS_TESTS, matches: hasTests },
-  { label: CoreLabel.CORE, matches: touchesCore },
   { label: CoreLabel.NEW_INTEGRATION, matches: addsNewIntegration },
   { label: CoreLabel.NEW_PLATFORM, matches: addsPlatform },
   { label: CoreLabel.REMOVE_PLATFORM, matches: removesPlatform },
@@ -85,7 +80,7 @@ type HandledEvent =
 
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<RuleOutput | undefined> {
   const files = await ctx.target.files();
-  const parsed = await parseFiles(ctx, files);
+  const parsed = await parseFiles(files);
   const current = new Set(await ctx.target.labels());
 
   const toAdd: string[] = [];
@@ -108,7 +103,7 @@ export const fileShape: Rule = {
   name: "file-shape",
   description:
     "Labels PRs based on the shape of their changed files (`config-flow`, " +
-    "`has-tests`, `core`, `new-platform`, `remove-platform`, `small-pr`, " +
+    "`has-tests`, `new-platform`, `remove-platform`, `small-pr`, " +
     "`metadata-only`) and removes any of those labels that no longer apply.",
   events: on(
     [

@@ -301,6 +301,38 @@ describe("mention-code-owners", () => {
     });
   });
 
+  it("neither mentions nor assigns skipped owners", async () => {
+    const github = createFakeGitHub();
+    const codeowners = [
+      "homeassistant/components/hue/* @home-assistant/core @balloob",
+      "homeassistant/components/lifx/* @Home-Assistant/Core",
+    ].join("\n");
+    github.repos.getContent.mockResolvedValue({ data: { content: btoa(codeowners) } });
+    github.issues.listComments.mockResolvedValue({ data: [] });
+
+    const context = createMockIssueContext({
+      eventType: EventType.ISSUES_LABELED,
+      github,
+      payload: {
+        label: { name: "integration: hue" },
+        issue: { labels: [{ name: "integration: hue" }, { name: "integration: lifx" }] },
+      },
+    });
+
+    const result = await runRule(
+      mentionCodeOwners({
+        domains,
+        pathPattern: (name) => `homeassistant/components/${name}/*`,
+        skipOwners: ["@home-assistant/core"],
+      }),
+      context,
+    );
+    expect(result?.assignees).toEqual(["balloob"]);
+    expect(result?.comment).toContain("Hey there @balloob, mind");
+    expect(result?.comment).not.toContain("@home-assistant/core");
+    expect(result?.comment).not.toContain("`lifx`");
+  });
+
   it("still mentions owners when only someone else's comment carries the marker", async () => {
     const github = createFakeGitHub();
     github.repos.getContent.mockResolvedValue({

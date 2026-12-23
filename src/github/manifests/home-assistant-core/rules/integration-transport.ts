@@ -51,7 +51,7 @@ type HandledEvent =
 
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<RuleOutput | undefined> {
   const files = await ctx.target.files();
-  if (!addsNewIntegration(await parseFiles(ctx, files))) return;
+  if (!addsNewIntegration(await parseFiles(files))) return;
 
   const dependencies = new Set<string>();
   for (const domain of domainsFromFiles(files)) {
