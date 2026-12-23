@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.15.0](https://github.com/OpenHomeFoundation/bots/compare/v0.14.2...v0.15.0) (2026-12-23)
+
+
+### ✨ New features
+
+* **core:** check the titles of single dependency bumps ([#195](https://github.com/OpenHomeFoundation/bots/issues/195)) ([01f6912](https://github.com/OpenHomeFoundation/bots/commit/01f69125b1a40c8dfc304245c6daa86e466c8790))
+* **github:** block companion docs PRs labelled do not merge ([#238](https://github.com/OpenHomeFoundation/bots/issues/238)) ([4b6813c](https://github.com/OpenHomeFoundation/bots/commit/4b6813c83655e5fe2d16306c01f7e7e61f6fb9f2))
+* **github:** check the PR description on companion docs PRs ([#240](https://github.com/OpenHomeFoundation/bots/issues/240)) ([71a4f18](https://github.com/OpenHomeFoundation/bots/commit/71a4f18c390d35e75ee1584b1696b33ebdc249ec))
+* **github:** label PRs by code owner ([#253](https://github.com/OpenHomeFoundation/bots/issues/253)) ([41b99cb](https://github.com/OpenHomeFoundation/bots/commit/41b99cb97aa46a242f0f124ce0af15cf6a029d6d))
+* **github:** skip the core team in code-owner mentions ([#244](https://github.com/OpenHomeFoundation/bots/issues/244)) ([34a2a0a](https://github.com/OpenHomeFoundation/bots/commit/34a2a0ab92670e3eaef31a5d589db8f7972d595e))
+* **github:** surface merge conflicts on companion docs PRs ([#239](https://github.com/OpenHomeFoundation/bots/issues/239)) ([a62c2da](https://github.com/OpenHomeFoundation/bots/commit/a62c2daefe8855e239efbf549fa87168a4f87afd))
+* **io:** add a core label for pages the core team owns ([#245](https://github.com/OpenHomeFoundation/bots/issues/245)) ([3375607](https://github.com/OpenHomeFoundation/bots/commit/3375607e9d061d67bc7d02ed481a198c4fbad3a0))
+
+
+### 🐛 Bug fixes
+
+* **core:** exempt virtual integrations from the closing rule ([#256](https://github.com/OpenHomeFoundation/bots/issues/256)) ([6411ff1](https://github.com/OpenHomeFoundation/bots/commit/6411ff1db7b0162d45a68eeed73e69941b5ccb08))
+* **core:** rank Top N labels by the integration a PR targets ([#131](https://github.com/OpenHomeFoundation/bots/issues/131)) ([accc648](https://github.com/OpenHomeFoundation/bots/commit/accc648726343d5cd55736d165b8f1404d176f82))
+
+
+### 🚀 Enhancements
+
+* **github:** match CODEOWNERS by lookup and parse it once ([#243](https://github.com/OpenHomeFoundation/bots/issues/243)) ([7ce53b9](https://github.com/OpenHomeFoundation/bots/commit/7ce53b902dbb8162ff2d2954a8aa5e92a47d2ad8))
+
+
+### 🧰 Maintenance
+
+* **core:** cover the core label and skipped core team mention ([#257](https://github.com/OpenHomeFoundation/bots/issues/257)) ([8cdd5e0](https://github.com/OpenHomeFoundation/bots/commit/8cdd5e091e9b347375b3849e03c243a9e1b8cd5b))
+
 ## [0.14.2](https://github.com/OpenHomeFoundation/bots/compare/v0.14.1...v0.14.2) (2026-12-21)
 
 
