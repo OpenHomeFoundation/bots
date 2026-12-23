@@ -92,6 +92,24 @@ const scenarios: Record<string, Scenario> = {
     state: HUE_STATE,
   },
 
+  // The core team is labelled for, but neither mentioned nor assigned.
+  "pull_request.opened.core-team-integration": {
+    eventType: EventType.PULL_REQUEST_OPENED,
+    payload: prPayload("opened"),
+    state: {
+      files: [{ filename: "homeassistant/components/alert/__init__.py", additions: 12 }],
+      codeowners: "/homeassistant/components/alert/ @home-assistant/core @frenck\n",
+      remote: {
+        "components/alert/manifest.json": {
+          domain: "alert",
+          name: "Alert",
+          quality_scale: "internal",
+          codeowners: ["@home-assistant/core", "@frenck"],
+        },
+      },
+    },
+  },
+
   "pull_request.opened.all-change-types": {
     eventType: EventType.PULL_REQUEST_OPENED,
     payload: prPayload("opened", {
