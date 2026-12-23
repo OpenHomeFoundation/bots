@@ -27,6 +27,7 @@ export const homeAssistantCompanion: RepoManifest = {
       requireContent: [companionPRTemplate.sections.proposedChange],
     }),
     blockingLabels({
+      "do not merge": { message: "This PR is marked as not to be merged" },
       "waiting for release": {
         message: "This PR is waiting for the app release that ships this change",
       },
