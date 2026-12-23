@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.14.2](https://github.com/OpenHomeFoundation/bots/compare/v0.14.1...v0.14.2) (2026-12-21)
+
+
+### 🧰 Maintenance
+
+* **deps:** update node.js to 5f34ae8 ([#250](https://github.com/OpenHomeFoundation/bots/issues/250)) ([c5c67aa](https://github.com/OpenHomeFoundation/bots/commit/c5c67aa9d17ce1518efc3ccc09f0e8ab8e20cc4e))
+
+## [0.14.1](https://github.com/OpenHomeFoundation/bots/compare/v0.14.0...v0.14.1) (2026-12-17)
+
+
+### 🧰 Maintenance
+
+* deploy releases to ECS through AWS OIDC ([#247](https://github.com/OpenHomeFoundation/bots/issues/247)) ([fc507ed](https://github.com/OpenHomeFoundation/bots/commit/fc507edec11152bc6ec4ffff0c344ab2fe248c68))
+* release 0.14.1 ([#248](https://github.com/OpenHomeFoundation/bots/issues/248)) ([32130e7](https://github.com/OpenHomeFoundation/bots/commit/32130e79579f1076ffaedec5965253708d615c0f))
+
+## [0.14.0](https://github.com/OpenHomeFoundation/bots/compare/v0.13.0...v0.14.0) (2026-12-16)
+
+
+### ✨ New features
+
+* **github:** block companion docs PRs waiting for release ([#237](https://github.com/OpenHomeFoundation/bots/issues/237)) ([0e56ef5](https://github.com/OpenHomeFoundation/bots/commit/0e56ef5203a8b54fe9f6ecaf214accf6d207a3cc))
+* **github:** surface merge conflicts on frontend PRs ([#241](https://github.com/OpenHomeFoundation/bots/issues/241)) ([7696fe6](https://github.com/OpenHomeFoundation/bots/commit/7696fe6d06ede3c8bba84050d92bcccd9ccdc07f))
+
+
+### 🧰 Maintenance
+
+* **cla:** remove the DynamoDB migration scripts ([#234](https://github.com/OpenHomeFoundation/bots/issues/234)) ([5590677](https://github.com/OpenHomeFoundation/bots/commit/5590677c63a1a622e90a608df51f0b441a79009e))
+* merge scripts/ into script/ ([#236](https://github.com/OpenHomeFoundation/bots/issues/236)) ([1ff978a](https://github.com/OpenHomeFoundation/bots/commit/1ff978a26976bbbd83cd547714b5c5985549698e))
+
 ## [0.13.0](https://github.com/OpenHomeFoundation/bots/compare/v0.12.0...v0.13.0) (2026-12-14)
 
 

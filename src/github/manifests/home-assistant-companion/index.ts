@@ -1,6 +1,7 @@
 import { ignore, unignore } from "../../commands/ignore.js";
 import { update } from "../../commands/update.js";
 import { blockingLabels } from "../../rules/blocking-labels.js";
+import { mergeConflict } from "../../rules/merge-conflict.js";
 import { prTemplate } from "../../rules/pr-template.js";
 import {
   HomeAssistantRepository,
@@ -16,6 +17,9 @@ export const homeAssistantCompanion: RepoManifest = {
   rules: [
     // Related PRs
     ...homeAssistantLinkRules,
+
+    // Mergeability
+    mergeConflict,
 
     // Classification & process
     prTemplate({

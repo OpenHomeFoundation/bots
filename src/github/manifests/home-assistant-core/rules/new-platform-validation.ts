@@ -16,7 +16,7 @@ type HandledEvent =
   | EventType.ON_DEMAND;
 
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | undefined> {
-  const parsed = await parseFiles(ctx, await ctx.target.files());
+  const parsed = await parseFiles(await ctx.target.files());
 
   // A new integration's platform count is enforced by new-integration-validation.
   if (addsNewIntegration(parsed)) {

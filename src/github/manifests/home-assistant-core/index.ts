@@ -15,10 +15,12 @@ import { mentionCodeOwners } from "../../rules/code-owner-mention.js";
 import { forbiddenFiles } from "../../rules/forbidden-files.js";
 import { mergeConflict } from "../../rules/merge-conflict.js";
 import { mergeTarget } from "../../rules/merge-target.js";
+import { ownerLabels } from "../../rules/owner-labels.js";
 import { pokeStacked } from "../../rules/poke-stacked.js";
 import { prTemplate } from "../../rules/pr-template.js";
 import { setIntegration } from "../../rules/set-integration.js";
 import {
+  CORE_TEAM,
   HomeAssistantRepository,
   homeAssistantLinkRules,
   homeAssistantOrgRules,
@@ -74,7 +76,7 @@ export const homeAssistantCore: RepoManifest = {
     configFlowTests,
     forbiddenFiles({ base: "dev", files: coreForbiddenFiles }),
     integrationTransport,
-    mentionCodeOwners({ pathPattern: componentCodeowners, domains }),
+    mentionCodeOwners({ pathPattern: componentCodeowners, domains, skipOwners: [CORE_TEAM] }),
     byCodeOwner({ pathPattern: componentCodeowners, domains }),
 
     // Issues
@@ -100,6 +102,7 @@ export const homeAssistantCore: RepoManifest = {
     }),
     changeType,
     fileShape,
+    ownerLabels({ [CORE_TEAM]: CoreLabel.CORE }),
     dependencyBump,
     title,
     blockingLabels({

@@ -16,6 +16,9 @@ effects:
       - internal
   - type: addLabels
     labels:
+      - core
+  - type: addLabels
+    labels:
       - current
   - type: removeLabels
     labels:

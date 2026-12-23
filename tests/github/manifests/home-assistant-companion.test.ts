@@ -20,6 +20,10 @@ describe("home-assistant/companion.home-assistant", () => {
     expect(names(config.commands)).toEqual(["update", "ignore", "unignore"]);
   });
 
+  it("surfaces merge conflicts", () => {
+    expect(names(config.rules)).toContain("merge-conflict");
+  });
+
   it("holds PRs that wait for an app release", async () => {
     const blockingLabels = config.rules.find((rule) => rule.name === "blocking-labels") as Rule;
     const run = (labels: string[]) =>

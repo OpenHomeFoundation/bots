@@ -8,10 +8,11 @@ import {
   runRule,
 } from "../../../helpers/mock-context.js";
 
-function makeFile(filename: string, status = "added") {
+function makeFile(filename: string, status = "added", patch?: string) {
   return {
     filename,
     status,
+    ...(patch === undefined ? {} : { patch }),
     additions: 10,
     deletions: 0,
     changes: 10,
@@ -27,6 +28,17 @@ const NEW_INTEGRATION = [
   makeFile("homeassistant/components/mydevice/manifest.json"),
   makeFile("homeassistant/components/mydevice/sensor.py"),
 ];
+
+const VIRTUAL_INTEGRATION = makeFile(
+  "homeassistant/components/mybrand/manifest.json",
+  "added",
+  `@@ -0,0 +1 @@\n+${JSON.stringify({
+    domain: "mybrand",
+    name: "My Brand",
+    integration_type: "virtual",
+    supported_by: "hue",
+  })}`,
+);
 
 const closes = { type: "setState", state: "closed" };
 
@@ -74,11 +86,18 @@ describe("no-new-integrations", () => {
     ]);
   });
 
-  it("closes a PR that adds a virtual integration", async () => {
-    const result = await run({
-      files: [makeFile("homeassistant/components/mybrand/manifest.json")],
-    });
+  it("skips a PR that only adds a virtual integration", async () => {
+    const result = await run({ files: [VIRTUAL_INTEGRATION] });
 
+    expect(result?.section?.status).toBe("skip");
+    expect(result?.effects).toEqual([]);
+  });
+
+  it("closes a PR that adds a regular integration next to a virtual one", async () => {
+    const result = await run({ files: [...NEW_INTEGRATION, VIRTUAL_INTEGRATION] });
+
+    expect(result?.section?.message).toContain("`mydevice`");
+    expect(result?.section?.message).not.toContain("`mybrand`");
     expect(result?.effects).toContainEqual(closes);
   });
 

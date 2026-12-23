@@ -144,7 +144,7 @@ async function definesMigrateEntry(
 }
 
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | undefined> {
-  const parsed = await parseFiles(ctx, await ctx.target.files());
+  const parsed = await parseFiles(await ctx.target.files());
 
   // Changes to existing integrations in the same PR are not the new one's.
   const added = newIntegrationDomains(parsed);
