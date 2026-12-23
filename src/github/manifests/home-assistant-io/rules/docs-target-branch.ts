@@ -9,9 +9,7 @@ import { homeAssistantPrLinks } from "../../home-assistant-org.js";
 const METADATA_SYNC_AUTHOR = "github-actions[bot]";
 
 type HandledEvent =
-  | EventType.PULL_REQUEST_OPENED
-  | EventType.PULL_REQUEST_EDITED
-  | EventType.ON_DEMAND;
+  EventType.PULL_REQUEST_OPENED | EventType.PULL_REQUEST_EDITED | EventType.ON_DEMAND;
 
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | undefined> {
   const baseRef = await ctx.target.baseRef();

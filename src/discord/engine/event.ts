@@ -64,7 +64,4 @@ export interface MessageCreatedEvent extends BaseEvent {
  * fixtures are captured/authored instances of these shapes.
  */
 export type DiscordEvent =
-  | CommandEvent
-  | AutocompleteEvent
-  | ModalSubmitEvent
-  | MessageCreatedEvent;
+  CommandEvent | AutocompleteEvent | ModalSubmitEvent | MessageCreatedEvent;
