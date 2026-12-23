@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.16.1](https://github.com/OpenHomeFoundation/bots/compare/v0.16.0...v0.16.1) (2026-12-23)
+
+
+### 🐛 Bug fixes
+
+* **github:** assign code owners one by one and as spelled ([#262](https://github.com/OpenHomeFoundation/bots/issues/262)) ([455600d](https://github.com/OpenHomeFoundation/bots/commit/455600d98e2908f0c0ff0230286e59fcb76d123a))
+
+
+### 🧰 Maintenance
+
+* **deps:** update all non-major dependencies ([#251](https://github.com/OpenHomeFoundation/bots/issues/251)) ([3fbfecc](https://github.com/OpenHomeFoundation/bots/commit/3fbfeccccd69211cf39d9368d20015ba4a8f9b26))
+* update Biome in its own Renovate PR ([#260](https://github.com/OpenHomeFoundation/bots/issues/260)) ([d083c56](https://github.com/OpenHomeFoundation/bots/commit/d083c5681cb59a44fb767979415fe7f95fd0f0ed))
+
 ## [0.16.0](https://github.com/OpenHomeFoundation/bots/compare/v0.15.0...v0.16.0) (2026-12-23)
 
 
