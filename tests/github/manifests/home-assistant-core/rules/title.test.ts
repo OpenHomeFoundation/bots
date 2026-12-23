@@ -94,6 +94,16 @@ describe("title", () => {
       expect(await run({ title, files: pinMove(name, "1", "2") })).toMatchObject({ status });
     });
 
+    it.each([
+      ["1.0.3", "1.0.2", "Downgrade"],
+      ["1.0.10", "1.0.9", "Downgrade"],
+      ["1.0.9", "1.0.10", "Bump"],
+      ["2.0.0b1", "2.0.0", "Bump"],
+    ])("from %s to %s suggests %s", async (from, to, verb) => {
+      const section = await run({ title: "Fix reconnects", files: pinMove("foo", from, to) });
+      expect(section?.message).toContain(`\`${verb} foo to ${to}\``);
+    });
+
     it("treats a frontend release like any other bump", async () => {
       const files = [
         ...pinMove("home-assistant-frontend", "20261028.6", "20261028.8"),

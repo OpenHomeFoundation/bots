@@ -134,7 +134,16 @@ function onlyBumps(files: ListPullRequestFiles, bump: Bump): boolean {
   });
 }
 
-/** `Bump <package> to <version>` for a PR that does nothing but move one pin. */
+/** Whether the release number goes down; pre- and post-release suffixes are ignored. */
+function isDowngrade({ previous, version }: Bump): boolean {
+  const release = (text: string) => /^\d+(?:\.\d+)*/.exec(text)?.[0] ?? "";
+  return release(version).localeCompare(release(previous), "en", { numeric: true }) < 0;
+}
+
+/**
+ * `Bump <package> to <version>`, or `Downgrade` when the version goes down, for
+ * a PR that does nothing but move one pin. Either verb is accepted.
+ */
 function bumpTitle(
   files: ListPullRequestFiles,
 ): { suggestion: string; matches: (title: string) => boolean } | undefined {
@@ -142,7 +151,10 @@ function bumpTitle(
   if (!bump || !onlyBumps(files, bump)) return undefined;
   const { name, version } = bump;
   const titles = [`Bump ${name} to ${version}`, `Downgrade ${name} to ${version}`];
-  return { suggestion: titles[0], matches: (title) => titles.includes(title) };
+  return {
+    suggestion: titles[isDowngrade(bump) ? 1 : 0],
+    matches: (title) => titles.includes(title),
+  };
 }
 
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome> {
