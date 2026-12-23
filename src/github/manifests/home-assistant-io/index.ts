@@ -45,6 +45,8 @@ export const homeAssistantIo: RepoManifest = {
       domains,
       issueLabel: "feedback",
       assignPullRequests: false,
+      // Issues have no dashboard content of their own; keep the code-owner mention a comment.
+      commentOn: ["issue"],
       skipOwners: [CORE_TEAM],
     }),
     byCodeOwner({ pathPattern: integrationDocPath, domains }),
