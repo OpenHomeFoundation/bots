@@ -6,9 +6,7 @@ import { SharedLabel } from "../labels.js";
 import { linkedPRs, nameOf, type PrLinks } from "./linked-prs.js";
 
 type HandledEvent =
-  | EventType.PULL_REQUEST_OPENED
-  | EventType.PULL_REQUEST_EDITED
-  | EventType.ON_DEMAND;
+  EventType.PULL_REQUEST_OPENED | EventType.PULL_REQUEST_EDITED | EventType.ON_DEMAND;
 
 type ParentState = "open" | "closed" | "merged";
 type ParentStates = Record<string, ParentState>;

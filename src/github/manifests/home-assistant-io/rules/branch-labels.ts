@@ -7,9 +7,7 @@ import type { Effect, Rule, RuleOutput } from "../../../engine/types.js";
 export const DOCS_BRANCHES = new Set(["current", "rc", "next"]);
 
 type HandledEvent =
-  | EventType.PULL_REQUEST_OPENED
-  | EventType.PULL_REQUEST_EDITED
-  | EventType.ON_DEMAND;
+  EventType.PULL_REQUEST_OPENED | EventType.PULL_REQUEST_EDITED | EventType.ON_DEMAND;
 
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<RuleOutput | undefined> {
   const baseRef = await ctx.target.baseRef();
