@@ -25,6 +25,10 @@ const TEMPLATES: Record<string, { path: string; name: string }> = {
     path: ".github/PULL_REQUEST_TEMPLATE.md",
     name: "home-assistant-core",
   },
+  "home-assistant/installer": {
+    path: ".github/PULL_REQUEST_TEMPLATE.md",
+    name: "home-assistant-installer",
+  },
 };
 
 mkdirSync(TEMPLATES_ROOT, { recursive: true });

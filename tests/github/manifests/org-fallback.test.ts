@@ -36,18 +36,16 @@ function contextFor(fullName: string) {
 const names = (items: readonly { name: string }[]) => items.map((item) => item.name);
 
 describe("org fallback", () => {
-  it.each([
-    "home-assistant/apps",
-    "home-assistant/installer",
-    "home-assistant/os-agent",
-    "home-assistant/cli",
-  ])("runs the home-assistant org rules on %s, without a dashboard", (repo) => {
-    const { repoConfig } = contextFor(repo);
+  it.each(["home-assistant/apps", "home-assistant/os-agent", "home-assistant/cli"])(
+    "runs the home-assistant org rules on %s, without a dashboard",
+    (repo) => {
+      const { repoConfig } = contextFor(repo);
 
-    expect(names(repoConfig.rules)).toEqual(names(homeAssistantOrgRules));
-    expect(names(repoConfig.commands)).toEqual(["update"]);
-    expect(repoConfig.dashboard).toBeUndefined();
-  });
+      expect(names(repoConfig.rules)).toEqual(names(homeAssistantOrgRules));
+      expect(names(repoConfig.commands)).toEqual(["update"]);
+      expect(repoConfig.dashboard).toBeUndefined();
+    },
+  );
 
   it.each(["esphome/esphome", "esphome/esphome.io", "esphome/devices.esphome.io"])(
     "runs the esphome org rules on %s, without a dashboard",
