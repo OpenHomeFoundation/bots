@@ -305,6 +305,7 @@ interface PullRequestLike {
   labels?: { name: string }[];
   body?: string | null;
   user?: { login: string; type?: string } | null;
+  author_association?: string;
   created_at?: string;
   assignees?: ({ login: string } | null)[] | null;
   draft?: boolean;
@@ -322,6 +323,7 @@ function seedFromPullRequestLike(pr: PullRequestLike): PullRequestSeed {
     ...(pr.body !== undefined ? { body: pr.body } : {}),
     ...(pr.user?.login ? { authorLogin: pr.user.login } : {}),
     ...(pr.user?.type ? { authorIsBot: pr.user.type === "Bot" } : {}),
+    ...(pr.author_association ? { authorAssociation: pr.author_association } : {}),
     ...(pr.created_at ? { createdAt: pr.created_at } : {}),
     ...(pr.assignees
       ? { assigneeLogins: pr.assignees.flatMap((a) => (a?.login ? [a.login] : [])) }
