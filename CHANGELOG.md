@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.17.0](https://github.com/OpenHomeFoundation/bots/compare/v0.16.1...v0.17.0) (2026-12-29)
+
+
+### ✨ New features
+
+* **github:** explain drafting only to first-time contributors ([#266](https://github.com/OpenHomeFoundation/bots/issues/266)) ([c33b6f2](https://github.com/OpenHomeFoundation/bots/commit/c33b6f243a36e5bc15420874608aef1ad9fc5556))
+* **installer:** check the PR template and label PRs by type of change ([#267](https://github.com/OpenHomeFoundation/bots/issues/267)) ([81442ba](https://github.com/OpenHomeFoundation/bots/commit/81442baea973d9af6e00a1b4ca34e765341adbd2))
+
+
+### 🧰 Maintenance
+
+* **deps:** update all non-major dependencies ([#264](https://github.com/OpenHomeFoundation/bots/issues/264)) ([409c495](https://github.com/OpenHomeFoundation/bots/commit/409c4953fcc1d41998b9a532a45091ca6cebf122))
+* **deps:** update dependency @biomejs/biome to v2.6.12 ([#263](https://github.com/OpenHomeFoundation/bots/issues/263)) ([da4107c](https://github.com/OpenHomeFoundation/bots/commit/da4107ceca3074227f0480728e9ece8748d4828f))
+
 ## [0.16.1](https://github.com/OpenHomeFoundation/bots/compare/v0.16.0...v0.16.1) (2026-12-23)
 
 
