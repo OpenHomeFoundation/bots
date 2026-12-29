@@ -11,16 +11,17 @@ export const DRAFT_ON_CHANGES_REQUESTED_MARKER = "<!-- ha-bot-draft-on-changes-r
 // recognized so PRs it commented on don't get a second comment.
 const LEGACY_MARKER = "<!-- ReviewDrafterComment -->";
 
-/**
- * Whether this comment is the drafting explainer (current or legacy deploy).
- * ready-for-review keys off it too: no marker means the draft state wasn't
- * ours, so going ready shouldn't re-request anyone.
- */
-export function isDraftExplainerComment(body: string | null | undefined): boolean {
+/** Whether this comment is the drafting explainer (current or legacy deploy). */
+function isDraftExplainerComment(body: string | null | undefined): boolean {
   return (
     !!body && (body.includes(DRAFT_ON_CHANGES_REQUESTED_MARKER) || body.includes(LEGACY_MARKER))
   );
 }
+
+// GitHub's author associations for someone with no commits in the repo yet;
+// everyone else knows the flow. NONE counts: GitHub reports the first-time
+// values only to viewers with triage access and NONE to the rest.
+const FIRST_TIME_AUTHOR = new Set(["FIRST_TIME_CONTRIBUTOR", "FIRST_TIMER", "NONE"]);
 
 const MORE_INFO_URL: Record<string, string> = {
   esphome: "https://esphome.io/guides/contributing#prs-are-being-drafted-when-changes-are-needed",
@@ -61,9 +62,11 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<RuleOutput | un
   if (!ctx.senderIsBot && !(await ctx.hasMember(ctx.event.reviewer))) return;
 
   const effects: Effect[] = [{ type: "convertToDraft" }];
-  const comments = await ctx.target.issueComments();
-  if (!comments.some((c) => ctx.isOwnComment(c) && isDraftExplainerComment(c.body))) {
-    effects.push({ type: "comment", body: reviewComment(ctx.org.name) });
+  if (FIRST_TIME_AUTHOR.has(await ctx.target.authorAssociation())) {
+    const comments = await ctx.target.issueComments();
+    if (!comments.some((c) => ctx.isOwnComment(c) && isDraftExplainerComment(c.body))) {
+      effects.push({ type: "comment", body: reviewComment(ctx.org.name) });
+    }
   }
   return { effects };
 }
@@ -72,7 +75,7 @@ export const draftOnChangesRequested: Rule = {
   name: "draft-on-changes-requested",
   description:
     "Converts a PR to draft when a member or bot review requests changes, and explains " +
-    "the ready-for-review flow once per PR.",
+    "the ready-for-review flow to first-time contributors, once per PR.",
   allowReleasePRs: true,
   events: on([EventType.PULL_REQUEST_REVIEW_SUBMITTED], evaluate),
 };

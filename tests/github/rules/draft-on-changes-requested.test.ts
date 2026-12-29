@@ -17,6 +17,7 @@ function reviewContext(opts: {
   draft?: boolean;
   existingComments?: { body: string; user: { login: string } }[];
   member?: boolean;
+  authorAssociation?: string;
 }) {
   const github = createFakeGitHub({ members: opts.member === false ? [] : ["reviewer"] });
   github.issues.listComments.mockResolvedValue({ data: opts.existingComments ?? [] });
@@ -31,7 +32,10 @@ function reviewContext(opts: {
         state: opts.reviewState ?? "changes_requested",
         user: { login: "reviewer", type: opts.reviewerType ?? "User" },
       },
-      pull_request: { draft: opts.draft ?? false },
+      pull_request: {
+        draft: opts.draft ?? false,
+        author_association: opts.authorAssociation ?? "FIRST_TIME_CONTRIBUTOR",
+      },
     },
   });
   return context;
@@ -43,6 +47,19 @@ describe("draft-on-changes-requested", () => {
     expect(result?.effects).toContainEqual({ type: "convertToDraft" });
     expect(result?.comment).toContain(DRAFT_ON_CHANGES_REQUESTED_MARKER);
     expect(result?.comment).toContain("developers.home-assistant.io");
+  });
+
+  it.each(["CONTRIBUTOR", "COLLABORATOR", "MEMBER", "OWNER"])(
+    "drafts without explaining when the author is a %s",
+    async (authorAssociation) => {
+      const result = await runRule(draftOnChangesRequested, reviewContext({ authorAssociation }));
+      expect(result?.effects).toEqual([{ type: "convertToDraft" }]);
+    },
+  );
+
+  it.each(["FIRST_TIMER", "NONE"])("explains to a %s author", async (authorAssociation) => {
+    const result = await runRule(draftOnChangesRequested, reviewContext({ authorAssociation }));
+    expect(result?.comment).toContain(DRAFT_ON_CHANGES_REQUESTED_MARKER);
   });
 
   it("drafts on a bot review without checking membership", async () => {
