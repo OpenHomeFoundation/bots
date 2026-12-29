@@ -2,7 +2,6 @@ import { EventType } from "../engine/event.js";
 import type { RuleContext } from "../engine/model/rule-context.js";
 import { on } from "../engine/rule.js";
 import type { Effect, Rule, RuleOutput } from "../engine/types.js";
-import { isDraftExplainerComment } from "./draft-on-changes-requested.js";
 
 type HandledEvent = EventType.PULL_REQUEST_READY_FOR_REVIEW;
 
@@ -11,11 +10,6 @@ function isBotReview(review: { user: { type?: string } | null }): boolean {
 }
 
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<RuleOutput | undefined> {
-  // Only PRs draft-on-changes-requested drafted get the follow-up; a marker-less draft
-  // was the author's own doing and carries no pending reviewers to poke.
-  const comments = await ctx.target.issueComments();
-  if (!comments.some((c) => ctx.isOwnComment(c) && isDraftExplainerComment(c.body))) return;
-
   const reviews = await ctx.target.reviews();
 
   // A reviewer's verdict is their latest APPROVED/CHANGES_REQUESTED review;
@@ -51,8 +45,8 @@ async function evaluate(ctx: RuleContext<HandledEvent>): Promise<RuleOutput | un
 export const readyForReview: Rule = {
   name: "ready-for-review",
   description:
-    "When a PR draft-on-changes-requested drafted goes ready for review, re-requests " +
-    "the reviewers who requested changes and dismisses stale bot reviews.",
+    "When a PR goes ready for review, re-requests the reviewers who requested changes " +
+    "and dismisses stale bot reviews.",
   allowReleasePRs: true,
   events: on([EventType.PULL_REQUEST_READY_FOR_REVIEW], evaluate),
 };
