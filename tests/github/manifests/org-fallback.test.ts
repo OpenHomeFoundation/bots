@@ -140,6 +140,7 @@ describe("org fallback", () => {
         labels: [],
         body: "",
         user: { login: "contributor" },
+        author_association: "FIRST_TIME_CONTRIBUTOR",
       },
     });
 

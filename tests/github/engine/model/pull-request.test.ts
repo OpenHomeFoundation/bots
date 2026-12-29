@@ -63,6 +63,20 @@ describe("PullRequest entity", () => {
     expect(github.pulls.get).toHaveBeenCalledTimes(1);
   });
 
+  it("reads the author association from the seed, else from pulls.get", async () => {
+    const github = createFakeGitHub();
+    github.pulls.get.mockResolvedValue({ data: { author_association: "FIRST_TIME_CONTRIBUTOR" } });
+
+    const seeded = new PullRequest(github.octokit, REF, { authorAssociation: "MEMBER" });
+    expect(await seeded.authorAssociation()).toBe("MEMBER");
+    expect(github.pulls.get).not.toHaveBeenCalled();
+
+    expect(await new PullRequest(github.octokit, REF).authorAssociation()).toBe(
+      "FIRST_TIME_CONTRIBUTOR",
+    );
+    expect(github.pulls.get).toHaveBeenCalledTimes(1);
+  });
+
   it("reads when the PR was opened from the seed, else from pulls.get", async () => {
     const github = createFakeGitHub();
     github.pulls.get.mockResolvedValue({ data: { created_at: "2026-07-22T06:00:00Z" } });
