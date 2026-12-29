@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { androidPRTemplate } from "../../../src/github/manifests/home-assistant-android/pr-template.js";
 import { companionPRTemplate } from "../../../src/github/manifests/home-assistant-companion/pr-template.js";
 import { corePRTemplate } from "../../../src/github/manifests/home-assistant-core/pr-template.js";
+import { installerPRTemplate } from "../../../src/github/manifests/home-assistant-installer/pr-template.js";
 import { type PRTemplate, parseSections } from "../../../src/github/rules/pr-template.js";
 import { extractTasks } from "../../../src/util/pr-body.js";
 import { loadPRTemplate } from "./pr-template.js";
@@ -12,6 +13,7 @@ const TEMPLATES: [string, PRTemplate][] = [
   ["home-assistant-android", androidPRTemplate],
   ["home-assistant-companion", companionPRTemplate],
   ["home-assistant-core", corePRTemplate],
+  ["home-assistant-installer", installerPRTemplate],
 ];
 
 describe.each(TEMPLATES)("the %s PR template", (name, template) => {
