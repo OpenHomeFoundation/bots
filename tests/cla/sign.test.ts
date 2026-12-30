@@ -99,6 +99,46 @@ describe("ClaService.sign", () => {
     expect(github.issues.addLabels).not.toHaveBeenCalled();
   });
 
+  it("re-evaluates the signer's other open PRs too, each once, also when one fails", async () => {
+    evaluatePR.mockClear();
+    evaluatePR.mockRejectedValueOnce(new Error("GitHub is down"));
+    const github = createFakeGitHub();
+    const found = (repo: string, number: number) => ({
+      repository_url: `https://api.github.com/repos/home-assistant/${repo}`,
+      number,
+    });
+    github.search.issuesAndPullRequests.mockResolvedValue({
+      data: { items: [found("core", 42), found("core", 7), found("frontend", 7)] },
+    });
+    const store = fakeStore({ owner: "home-assistant", repo: "core", number: 42 });
+
+    await claService(store, github).sign({ github_username: "alice" }, "1.2.3.4", "");
+
+    expect(github.search.issuesAndPullRequests).toHaveBeenCalledWith(
+      expect.objectContaining({
+        q: "is:pr is:open org:home-assistant author:alice label:cla-needed",
+      }),
+    );
+    expect(evaluatePR.mock.calls.map((args) => (args as unknown[])[3])).toEqual([
+      { owner: "home-assistant", repo: "core", number: 42 },
+      { owner: "home-assistant", repo: "core", number: 7 },
+      { owner: "home-assistant", repo: "frontend", number: 7 },
+    ]);
+    expectLoggedErrors(); // the failed recheck warns by design
+  });
+
+  it("still re-evaluates the pending PR when the search fails", async () => {
+    evaluatePR.mockClear();
+    const github = createFakeGitHub();
+    github.search.issuesAndPullRequests.mockRejectedValue({ status: 422 });
+    const store = fakeStore({ owner: "home-assistant", repo: "core", number: 42 });
+
+    await claService(store, github).sign({ github_username: "alice" }, "1.2.3.4", "");
+
+    expect(evaluatePR).toHaveBeenCalledTimes(1);
+    expectLoggedErrors(); // the failed search warns by design
+  });
+
   it("still returns ok when the re-evaluation fails — the signature is recorded", async () => {
     evaluatePR.mockClear();
     evaluatePR.mockRejectedValueOnce(new Error("GitHub is down"));

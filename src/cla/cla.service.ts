@@ -3,15 +3,17 @@ import type { Octokit } from "@octokit/rest";
 import { ENV, type Env } from "../env.js";
 import { evaluatePR } from "../github/engine/evaluate.js";
 import type { RegistryConfig } from "../github/engine/types.js";
+import { SharedLabel } from "../github/labels.js";
 import { OCTOKIT } from "../github/octokit.provider.js";
 import { REGISTRY_CONFIG } from "../github/registry.provider.js";
 import { log } from "../log.js";
+import { type ItemRef, slugOf } from "../util/item-ref.js";
 import type { ClaSignature, ClaStore } from "./store.js";
 import { CLA_STORE } from "./store.provider.js";
 
 /**
  * The HTTP half of the CLA flow, posted to by the sign form on
- * home-assistant.io: record the signature, then re-evaluate the waiting PR
+ * home-assistant.io: record the signature, then re-evaluate the waiting PRs
  * so the CLA check flips to passing.
  *
  * Bodies are validated here, not in pipes — the sign form relies on these
@@ -81,17 +83,46 @@ export class ClaService {
       number: pending.number,
     });
 
+    // The pending entry holds only the newest PR, but also one the signer has
+    // commits in without having opened it, which a search can't find.
+    const waiting = new Map(
+      [pending, ...(await this.openPullRequests(pending.owner, login))].map((ref) => [
+        `${slugOf(ref)}#${ref.number}`,
+        ref,
+      ]),
+    );
+    await Promise.all([...waiting.values()].map((ref) => this.recheck(ref)));
+
+    return { message: "ok" };
+  }
+
+  /** The signer's own open PRs that miss a signature. */
+  private async openPullRequests(org: string, login: string): Promise<ItemRef[]> {
     try {
-      await evaluatePR(this.env, this.registry, this.octokit, pending);
+      const { data } = await this.octokit.search.issuesAndPullRequests({
+        q: `is:pr is:open org:${org} author:${login} label:${SharedLabel.CLA_NEEDED}`,
+        per_page: 100,
+      });
+      return data.items.map(({ repository_url, number }) => {
+        const [owner, repo] = repository_url.split("/").slice(-2);
+        return { owner, repo, number };
+      });
+    } catch (err) {
+      log.warn("CLA sign: searching the signer's PRs failed", { login, error: String(err) });
+      return [];
+    }
+  }
+
+  private async recheck(ref: ItemRef): Promise<void> {
+    try {
+      await evaluatePR(this.env, this.registry, this.octokit, ref);
     } catch (err) {
       log.warn("CLA sign: post-signature re-evaluation failed", {
-        repository: `${pending.owner}/${pending.repo}`,
-        number: pending.number,
+        repository: slugOf(ref),
+        number: ref.number,
         error: String(err),
       });
     }
-
-    return { message: "ok" };
   }
 
   /** OAuth code exchange backing the sign form's GitHub login. */

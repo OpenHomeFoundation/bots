@@ -91,6 +91,9 @@ export interface FakeEndpoints {
     removeAssignees: Endpoint;
     update: Endpoint;
   };
+  search: {
+    issuesAndPullRequests: Endpoint;
+  };
   pulls: {
     list: Endpoint;
     get: Endpoint;
@@ -150,6 +153,13 @@ interface Route {
 }
 
 const ROUTES: Route[] = [
+  // --- Search ---
+  {
+    method: "GET",
+    regex: /^\/search\/issues$/,
+    keys: [],
+    endpoint: (g) => g.search.issuesAndPullRequests,
+  },
   // --- Installation ---
   {
     method: "GET",
@@ -374,6 +384,9 @@ export function createFakeGitHub(world: FakeWorld = {}): FakeGitHub {
       }),
       removeAssignees: endpointFn(async () => ({ data: {} })),
       update: endpointFn(async () => ({ data: {} })),
+    },
+    search: {
+      issuesAndPullRequests: endpointFn(async () => ({ data: { items: [] } })),
     },
     pulls: {
       list: endpointFn(async (params) => {
