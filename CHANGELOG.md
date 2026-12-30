@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.17.1](https://github.com/OpenHomeFoundation/bots/compare/v0.17.0...v0.17.1) (2026-12-30)
+
+
+### 🐛 Bug fixes
+
+* **cla:** re-check all open PRs of a contributor who signs ([#270](https://github.com/OpenHomeFoundation/bots/issues/270)) ([d309531](https://github.com/OpenHomeFoundation/bots/commit/d3095318620e61e27e39c9fc3cd99f416daa6b48))
+* **core:** require docs for new platforms when a PR is opened ([#269](https://github.com/OpenHomeFoundation/bots/issues/269)) ([bda6daf](https://github.com/OpenHomeFoundation/bots/commit/bda6dafd55f03fbfe857330ed242bc5571cb6a8c))
+* **github:** report ha-bot after the bot's own update-branch ([#268](https://github.com/OpenHomeFoundation/bots/issues/268)) ([b48ff05](https://github.com/OpenHomeFoundation/bots/commit/b48ff053ff091aa9804ea3edd767c87f9386fa28))
+
 ## [0.17.0](https://github.com/OpenHomeFoundation/bots/compare/v0.16.1...v0.17.0) (2026-12-29)
 
 
