@@ -3,6 +3,7 @@ import type { RuleContext } from "../../../engine/model/rule-context.js";
 import { on } from "../../../engine/rule.js";
 import type { Effect, Rule, RuleOutput } from "../../../engine/types.js";
 import { addsNewIntegration } from "../helpers/new-integration.js";
+import { addsNewPlatform } from "../helpers/new-platform.js";
 import { type ParsedPath, parseFiles } from "../helpers/parse-path.js";
 import { CoreLabel } from "../labels.js";
 
@@ -38,14 +39,6 @@ function hasTests(parsed: ParsedPath[]): boolean {
   return parsed.some((f) => f.type === "test");
 }
 
-function addsPlatform(parsed: ParsedPath[]): boolean {
-  // Platform files added as part of a brand-new integration are first-commit
-  // scaffolding, not the addition of a platform to an existing integration —
-  // `pr-label-change-type` owns the `new-integration` signal in that case.
-  if (addsNewIntegration(parsed)) return false;
-  return parsed.some((f) => f.type === "platform" && f.status === "added");
-}
-
 function removesPlatform(parsed: ParsedPath[]): boolean {
   return parsed.some((f) => f.type === "platform" && f.status === "removed");
 }
@@ -66,7 +59,7 @@ const RULES: { label: string; matches: (parsed: ParsedPath[]) => boolean }[] = [
   { label: CoreLabel.CONFIG_FLOW, matches: configFlow },
   { label: CoreLabel.HAS_TESTS, matches: hasTests },
   { label: CoreLabel.NEW_INTEGRATION, matches: addsNewIntegration },
-  { label: CoreLabel.NEW_PLATFORM, matches: addsPlatform },
+  { label: CoreLabel.NEW_PLATFORM, matches: addsNewPlatform },
   { label: CoreLabel.REMOVE_PLATFORM, matches: removesPlatform },
   { label: CoreLabel.SMALL_PR, matches: isSmall },
   { label: CoreLabel.METADATA_ONLY, matches: isMetadataOnly },

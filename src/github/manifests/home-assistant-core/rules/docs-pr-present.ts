@@ -4,6 +4,7 @@ import type { RuleContext } from "../../../engine/model/rule-context.js";
 import { type CheckOutcome, check } from "../../../engine/rule.js";
 import { HomeAssistantRepository } from "../../home-assistant-org.js";
 import { addsNewIntegration } from "../helpers/new-integration.js";
+import { addsNewPlatform } from "../helpers/new-platform.js";
 import { parseFiles } from "../helpers/parse-path.js";
 import { CoreLabel } from "../labels.js";
 import { corePRTemplate } from "../pr-template.js";
@@ -17,26 +18,19 @@ type HandledEvent =
   | EventType.PULL_REQUEST_UNLABELED
   | EventType.ON_DEMAND;
 
-const RELEVANT_LABELS = new Set<string>([
-  CoreLabel.NEW_INTEGRATION,
-  CoreLabel.NEW_PLATFORM,
-  CoreLabel.DOCS_MISSING,
-]);
-
 async function evaluate(ctx: RuleContext<HandledEvent>): Promise<CheckOutcome | undefined> {
-  if ("label" in ctx.event && !RELEVANT_LABELS.has(ctx.event.label)) return;
+  if ("label" in ctx.event && ctx.event.label !== CoreLabel.DOCS_MISSING) return;
 
-  const currentLabels = new Set(await ctx.target.labels());
   const description = corePRTemplate.read(await ctx.target.body());
 
-  // Derived from the PR itself (body checkbox, file shape) plus human-applied
-  // labels — never from labels other rules maintain.
+  // Derived from the PR itself, never from the labels other rules maintain:
+  // those change in the same dispatch, too late to read here.
+  const parsed = await parseFiles(await ctx.target.files());
   const hasNewIntegrationOrPlatform =
-    currentLabels.has(CoreLabel.NEW_INTEGRATION) ||
-    currentLabels.has(CoreLabel.NEW_PLATFORM) ||
     description.typeOfChange.checkboxes.newIntegration.ticked ||
-    addsNewIntegration(await parseFiles(await ctx.target.files()));
-  const hasDocsMissingLabel = currentLabels.has(CoreLabel.DOCS_MISSING);
+    addsNewIntegration(parsed) ||
+    addsNewPlatform(parsed);
+  const hasDocsMissingLabel = (await ctx.target.labels()).includes(CoreLabel.DOCS_MISSING);
   const docsApplies = hasNewIntegrationOrPlatform || hasDocsMissingLabel;
 
   // Skip when there's no signal that docs are needed.

@@ -34,9 +34,9 @@ describe("docs-missing handler", () => {
       eventType: EventType.ON_DEMAND,
       payload: {
         pull_request: {
-          labels: [{ name: "new-integration" }],
+          labels: [],
           head: { sha: "abc123" },
-          body: "Added a cool new integration\n## Additional information",
+          body: "## Type of change\n- [x] New integration (thank you!)\nAdded a cool new integration\n## Additional information",
           base: { ref: "dev" },
         },
       },
@@ -51,9 +51,9 @@ describe("docs-missing handler", () => {
       eventType: EventType.ON_DEMAND,
       payload: {
         pull_request: {
-          labels: [{ name: "new-integration" }],
+          labels: [],
           head: { sha: "abc123" },
-          body: "## Additional information\nDocs PR: home-assistant/home-assistant.io#12345",
+          body: "## Type of change\n- [x] New integration (thank you!)\n## Additional information\nDocs PR: home-assistant/home-assistant.io#12345",
           base: { ref: "dev" },
         },
       },
@@ -63,31 +63,43 @@ describe("docs-missing handler", () => {
     expect(result?.section).toMatchObject({ id: "docs-missing", status: "pass" });
   });
 
-  it("passes when docs-missing label is absent even for new-platform with URL link", async () => {
+  // `file-shape` adds the `new-platform` label in the same dispatch, too late to read here.
+  it.each([
+    ["without a docs link", "", "fail"],
+    ["with a docs link", "https://github.com/home-assistant/home-assistant.io/pull/999", "pass"],
+  ])("requires docs for a new platform, unlabeled: %s", async (_, link, status) => {
     const context = createMockContext({
-      eventType: EventType.ON_DEMAND,
-      payload: {
-        pull_request: {
-          labels: [{ name: "new-platform" }],
-          head: { sha: "abc123" },
-          body: "## Additional information\n- Link to documentation pull request: https://github.com/home-assistant/home-assistant.io/pull/999",
-          base: { ref: "dev" },
-        },
-      },
+      eventType: EventType.PULL_REQUEST_OPENED,
+      payload: { pull_request: { labels: [], body: `## Additional information\n${link}` } },
     });
+    mockPRFiles(context, [{ filename: "homeassistant/components/hue/sensor.py", status: "added" }]);
 
     const result = await runRule(docsPrPresent, context);
-    expect(result?.section?.status).toBe("pass");
+    expect(result?.section).toMatchObject({ id: "docs-missing", status });
   });
+
+  it.each(["new-platform", "new-integration"])(
+    "skips once the files are gone, though the %s label is still there",
+    async (name) => {
+      const context = createMockContext({
+        eventType: EventType.PULL_REQUEST_SYNCHRONIZE,
+        payload: { pull_request: { labels: [{ name }], body: "" } },
+      });
+      mockPRFiles(context, [{ filename: "homeassistant/components/hue/light.py" }]);
+
+      const result = await runRule(docsPrPresent, context);
+      expect(result?.section?.status).toBe("skip");
+    },
+  );
 
   it("fails when the docs link is outside Additional information", async () => {
     const context = createMockContext({
       eventType: EventType.ON_DEMAND,
       payload: {
         pull_request: {
-          labels: [{ name: "new-integration" }],
+          labels: [],
           head: { sha: "abc123" },
-          body: "## Proposed change\nDocs PR: home-assistant/home-assistant.io#12345\n## Additional information\n",
+          body: "## Type of change\n- [x] New integration (thank you!)\n## Proposed change\nDocs PR: home-assistant/home-assistant.io#12345\n## Additional information\n",
           base: { ref: "dev" },
         },
       },
@@ -98,7 +110,7 @@ describe("docs-missing handler", () => {
   });
 
   it.each([
-    ["only another repo is linked", [{ name: "new-integration" }], "home-assistant/frontend#7"],
+    ["only another repo is linked", [], "home-assistant/frontend#7"],
     [
       "the docs-missing label is set, even with a docs link",
       [{ name: "docs-missing" }],
@@ -111,7 +123,7 @@ describe("docs-missing handler", () => {
         pull_request: {
           labels,
           head: { sha: "abc123" },
-          body: `## Additional information\n${link}`,
+          body: `## Type of change\n- [x] New integration (thank you!)\n## Additional information\n${link}`,
           base: { ref: "dev" },
         },
       },
@@ -143,9 +155,9 @@ describe("docs-missing handler", () => {
       eventType: EventType.ON_DEMAND,
       payload: {
         pull_request: {
-          labels: [{ name: "new-integration" }],
+          labels: [],
           head: { sha: "abc123" },
-          body: "Docs PR: home-assistant/home-assistant.io#12345",
+          body: "## Type of change\n- [x] New integration (thank you!)\nDocs PR: home-assistant/home-assistant.io#12345",
           base: { ref: "dev" },
         },
       },
