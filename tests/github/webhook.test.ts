@@ -140,28 +140,25 @@ describe("webhook handler", () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
-  it.each(["closed", "reopened"])(
-    "dispatches the bot's own %s, which linked PRs follow",
-    async (action) => {
-      dispatch.mockClear();
+  it.each(["closed", "reopened", "synchronize"])("dispatches the bot's own %s", async (action) => {
+    dispatch.mockClear();
 
-      const payload = {
-        action,
-        repository: {
-          full_name: "home-assistant/core",
-          name: "core",
-          owner: { login: "home-assistant" },
-        },
-        sender: { login: "ha-bot[bot]", type: "Bot" },
-        pull_request: { number: 1, head: { sha: "abc" }, merged: false },
-      };
+    const payload = {
+      action,
+      repository: {
+        full_name: "home-assistant/core",
+        name: "core",
+        owner: { login: "home-assistant" },
+      },
+      sender: { login: "ha-bot[bot]", type: "Bot" },
+      pull_request: { number: 1, head: { sha: "abc" }, merged: false },
+    };
 
-      const result = await service.handle(JSON.stringify(payload), "pull_request");
+    const result = await service.handle(JSON.stringify(payload), "pull_request");
 
-      expect(result).toBe("OK");
-      expect(dispatch).toHaveBeenCalled();
-    },
-  );
+    expect(result).toBe("OK");
+    expect(dispatch).toHaveBeenCalled();
+  });
 
   it("still dispatches for other bot senders", async () => {
     dispatch.mockClear();
