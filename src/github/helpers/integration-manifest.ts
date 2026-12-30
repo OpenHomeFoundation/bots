@@ -24,6 +24,12 @@ const IntegrationManifestSchema = z.object({
   documentation: z.string().default(""),
   requirements: z.array(z.string()).default([]),
   iot_class: z.string().default(""),
+  // Discovery matchers: only their presence is read, so their shape isn't
+  // validated here.
+  zeroconf: z.unknown().optional(),
+  dhcp: z.unknown().optional(),
+  ssdp: z.unknown().optional(),
+  homekit: z.unknown().optional(),
 });
 
 export type IntegrationManifest = z.infer<typeof IntegrationManifestSchema>;
