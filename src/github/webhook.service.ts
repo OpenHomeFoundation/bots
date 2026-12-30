@@ -64,12 +64,14 @@ export class WebhookService {
     const known = KNOWN_EVENT_TYPES.has(rawEventType);
     const selfWebhook = payload.sender?.login === `${this.env.BOT_SLUG}[bot]`;
 
-    // Skip the bot's own writes, but not its close and reopen: PRs that belong
-    // together follow those as they follow anyone's.
-    const ownStateChange =
+    // Skip the bot's own writes, except its close and reopen, which PRs that
+    // belong together follow as they follow anyone's, and its `update-branch`:
+    // the new head needs its own `ha-bot` status.
+    const handledOwnWrite =
       rawEventType === EventType.PULL_REQUEST_CLOSED ||
-      rawEventType === EventType.PULL_REQUEST_REOPENED;
-    if (selfWebhook && !ownStateChange) return "OK";
+      rawEventType === EventType.PULL_REQUEST_REOPENED ||
+      rawEventType === EventType.PULL_REQUEST_SYNCHRONIZE;
+    if (selfWebhook && !handledOwnWrite) return "OK";
 
     // Dispatches skip locked items. Re-evaluate an open PR in full once it is
     // unlocked, or its required `ha-bot` status waits for the next push.
